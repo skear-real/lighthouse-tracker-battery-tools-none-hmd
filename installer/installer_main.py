@@ -29,6 +29,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 import traceback
 import winreg
 from ctypes import wintypes
@@ -42,6 +43,7 @@ gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
 shell32 = ctypes.WinDLL("shell32", use_last_error=True)
 comctl32 = ctypes.WinDLL("comctl32", use_last_error=True)
 ole32 = ctypes.WinDLL("ole32", use_last_error=True)
+kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # 需要 last_error 判断占用
 
 WNDPROC = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, wintypes.HWND, wintypes.UINT,
                              wintypes.WPARAM, wintypes.LPARAM)
@@ -315,6 +317,23 @@ def ask_directory(initial: str) -> str | None:
 
 
 # ------------------------------------------------------------------ 安装流程
+def _is_file_locked(path: Path) -> bool:
+    """目标 exe 是否正被占用（=程序在运行）。独占打开失败且原因是共享冲突即判定占用。"""
+    if not path.exists():
+        return False
+    CreateFileW = _sig(kernel32, "CreateFileW", wintypes.HANDLE,
+                       wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                       ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD,
+                       wintypes.HANDLE)
+    CloseHandle = _sig(kernel32, "CloseHandle", wintypes.BOOL,
+                       wintypes.HANDLE)
+    h = CreateFileW(str(path), 0x40000000, 0, None, 3, 0, None)  # GENERIC_WRITE
+    if h == ctypes.c_void_p(-1).value:
+        return ctypes.get_last_error() == 32  # ERROR_SHARING_VIOLATION
+    CloseHandle(h)
+    return False
+
+
 def _start_install() -> None:
     global _installing, _install_dir
     raw = _text_of(_h[ID_PATH]).strip().strip('"').strip()
@@ -335,6 +354,19 @@ def _start_install() -> None:
                 "请换一个目录（例如用户目录下的文件夹）。",
                 MB_OK | MB_ICONERROR)
         return
+
+    # 覆盖安装时目标 exe 可能正被占用（程序还开着），先关掉再装
+    if _is_file_locked(target / APP_EXE):
+        if _msgbox("检测到程序正在运行，安装前需要先关闭它。\n\n"
+                   "是否立即关闭并继续安装？", MB_YESNO | MB_ICONQUESTION) != IDYES:
+            return
+        subprocess.run(["taskkill", "/F", "/IM", APP_EXE],
+                       capture_output=True, timeout=20,
+                       creationflags=0x08000000)  # CREATE_NO_WINDOW
+        for _ in range(20):
+            if not _is_file_locked(target / APP_EXE):
+                break
+            time.sleep(0.25)
 
     _install_dir = str(target)
     _installing = True
