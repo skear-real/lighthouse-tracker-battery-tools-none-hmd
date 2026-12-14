@@ -62,8 +62,14 @@ SETTINGS_FILE = data_dir() / "settings.json"
 # base_follow   —— 随 SteamVR 联动基站（daemon：SteamVR 上下沿唤醒/休眠）
 # base_on_app   —— 基站随软件开启关闭（软件启动唤醒、关闭休眠，与 SteamVR 无关）
 # lang          —— 界面语言：zh / en / ja / ko
-DEFAULT_SETTINGS = {"headless": True, "base_follow": False, "base_on_app": False,
+DEFAULT_SETTINGS = {"headless": False, "base_follow": False, "base_on_app": False,
                     "lang": "zh"}
+
+# 「免头显模式」只在本次运行期间有效，绝不落盘：
+# 每次启动都从「关闭」开始，read_settings() 用它覆盖磁盘上的值，
+# write_settings() 也不会把它写回 settings.json。
+# （旧版本会持久化它，导致下次启动自动带虚拟头显，需要用户手动关掉。）
+_headless_session = False
 # 支持的语言，和 ui.html 里的 I18N 词表保持一致
 LANGS = ("zh", "en", "ja", "ko")
 
@@ -83,6 +89,8 @@ def read_settings() -> dict:
             cfg.update(loaded)
     except Exception:
         pass
+    # 免头显模式以本次运行的内存状态为准；磁盘上的旧值一律不作数
+    cfg["headless"] = _headless_session
     return cfg
 
 
@@ -91,6 +99,8 @@ def write_settings(**changes) -> dict:
     for key, value in changes.items():
         if value is not None:
             cfg[key] = value
+    # headless 只活在内存里，不落盘（每次启动都是关闭的）
+    cfg.pop("headless", None)
     try:
         SETTINGS_FILE.write_text(json.dumps(cfg, ensure_ascii=False, indent=2),
                                  encoding="utf-8")
@@ -451,6 +461,36 @@ def follow_control(action: str = "") -> dict:
 _headless_busy = False
 
 
+def _set_headless_session(on: bool) -> None:
+    """切换「免头显模式」。只改内存，不写 settings.json —— 下次启动仍是关闭。"""
+    global _headless_session
+    on = bool(on)
+    if on == _headless_session:
+        return
+    _headless_session = on
+    log(f"settings: headless {'on' if on else 'off'}（仅本次运行，不保存）")
+
+
+def purge_persisted_headless() -> None:
+    """清掉旧版本写进 settings.json 的 headless 字段。
+
+    这个键现在不该存在；留着不会被读取，但会让人误以为设置被记住了。
+    """
+    try:
+        loaded = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        return
+    if not isinstance(loaded, dict) or "headless" not in loaded:
+        return
+    loaded.pop("headless", None)
+    try:
+        SETTINGS_FILE.write_text(json.dumps(loaded, ensure_ascii=False, indent=2),
+                                encoding="utf-8")
+        log("settings: 已移除持久化的 headless 字段")
+    except Exception as exc:
+        log(f"清理 headless 字段失败：{exc}")
+
+
 def _ensure_headless_vr() -> None:
     """打开「免头显看电量」时，如果 SteamVR 没跑，就地把它以空头显方式拉起来。"""
     global _headless_busy
@@ -472,7 +512,7 @@ def settings_state() -> dict:
     cfg = read_settings()
     state = follow_state()
     state.update({
-        "headless": bool(cfg.get("headless", True)),
+        "headless": bool(cfg.get("headless", False)),
         "base_follow": bool(cfg.get("base_follow", False)),
         "base_on_app": bool(cfg.get("base_on_app", False)),
         "lang": str(cfg.get("lang") or "zh"),
@@ -488,12 +528,12 @@ def settings_control(action: str = "") -> dict:
     不带 action 只查状态。"""
     action = (action or "").strip().lower()
     if action == "headless-on":
-        write_settings(headless=True)
+        _set_headless_session(True)
         if not steamvr_up():
             threading.Thread(target=_ensure_headless_vr, daemon=True,
                              name="headless-vr").start()
     elif action == "headless-off":
-        write_settings(headless=False)
+        _set_headless_session(False)
         stop_spawned_vrserver()          # 真头显在用的话它自己会跳过
         restore_headless_config()        # 还原 steamvr.vrsettings，去掉 null 占位头显
     elif action == "follow-on":
@@ -1413,6 +1453,14 @@ def main() -> int:
         mode = open_app_window(url)
         log(f"reuse running instance on {url} ({mode})")
         return 0
+
+    # 免头显模式不持久化：清掉旧版本留下的字段，并还原上次被强杀时残留的
+    # null 驱动配置（否则下次正常开 SteamVR 会带着一个假头显）。
+    purge_persisted_headless()
+    try:
+        restore_headless_config()
+    except Exception as exc:
+        log(f"启动时还原 headless 配置失败：{exc}")
 
     from tracker_battery import Monitor, VRSession
 

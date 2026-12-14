@@ -2329,7 +2329,7 @@
 
   headToggle.addEventListener("change", function () {
     var want = headToggle.checked;
-    try { localStorage.setItem("tb_headless", want ? "1" : "0"); } catch (e) {}
+    // 免头显模式只在本次运行有效，不记到 localStorage（每次启动都是关闭的）
     rowHeadless.classList.add("busy");
     act(want ? "headless-on" : "headless-off").then(function () {
       if (want) setTimeout(loadSettings, 1500);   // 拉起 SteamVR 要几秒，随后再确认

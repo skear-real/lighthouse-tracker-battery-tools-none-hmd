@@ -381,16 +381,16 @@ python -m PyInstaller setup.spec --noconfirm
 
 | 项 | 值 |
 | --- | --- |
-| 版本 | 1.1.1 |
-| 大小 | 27,123,580 字节 |
-| MD5 | `06a07e36399c4eea95cdf54a06757835` |
+| 版本 | 1.1.2 |
+| 大小 | 27,126,771 字节 |
+| MD5 | `2f7b9e17bc1d01d6ab01b1aed3a60986` |
 
 内嵌主程序 `TrackerBattery.exe`：
 
 | 项 | 值 |
 | --- | --- |
-| 大小 | 3,357,939 字节 |
-| MD5 | `b254620f45aa6bdc141edcb33033e3fe` |
+| 大小 | 3,358,785 字节 |
+| MD5 | `b452101cb18a6a53c6bfe6ab4f2acf93` |
 
 校验方法（Windows）：
 
