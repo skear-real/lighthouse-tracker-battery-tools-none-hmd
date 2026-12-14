@@ -17,6 +17,8 @@
 * 再点一次不会开第二个后台服务，只是再开一个窗口指向同一份数据
 * **关掉窗口后进程自动退出**（界面停止心跳约 75 秒后清理）
 * 运行日志：`%LOCALAPPDATA%\TrackerBattery\last_run.log`
+* **界面支持中文 / English / 日本語 / 한국어**：设置面板顶部「语言」里点一下即时切换，
+  选择存进 `settings.json`，下次打开还是这个语言
 
 前提：先启动 SteamVR、追踪器开机并配对。追踪器的电量是经由 SteamVR 上报的，
 SteamVR 没运行时窗口会直接提示「SteamVR 未运行」。
@@ -355,15 +357,15 @@ python -m PyInstaller setup.spec --noconfirm
 | 项 | 值 |
 | --- | --- |
 | 版本 | 1.0.0 |
-| 大小 | 27,090,379 字节 |
-| MD5 | `c5eb678ad2439a93e4d5beef9b938d34` |
+| 大小 | 27,097,871 字节 |
+| MD5 | `57cb58af5d2ba01ab8feb82ab810839d` |
 
 内嵌主程序 `TrackerBattery.exe`：
 
 | 项 | 值 |
 | --- | --- |
-| 大小 | 3,353,359 字节 |
-| MD5 | `fd5cdd48b9e3e9543ca25f0d88cc4e0a` |
+| 大小 | 3,353,539 字节 |
+| MD5 | `5126a7cde994921fbef35ce416fa58ce` |
 
 校验方法（Windows）：
 
