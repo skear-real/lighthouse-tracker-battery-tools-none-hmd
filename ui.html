@@ -751,6 +751,7 @@
       "allp.sleptDone": "已休眠 {n} 台",
       "allp.wakeFailed": "唤醒失败",
       "allp.sleepFailed": "休眠失败",
+      "allp.offline": "服务未响应",
       "sheet.title": "设置",
       "sec.base": "基站",
       "sec.read": "读取与外观",
@@ -888,6 +889,7 @@
       "allp.sleptDone": "Slept {n}",
       "allp.wakeFailed": "Wake failed",
       "allp.sleepFailed": "Sleep failed",
+      "allp.offline": "Service offline",
       "sheet.title": "Settings",
       "sec.base": "Base stations",
       "sec.read": "Reading & appearance",
@@ -1025,6 +1027,7 @@
       "allp.sleptDone": "{n} 台をスリープしました",
       "allp.wakeFailed": "起動に失敗",
       "allp.sleepFailed": "スリープに失敗",
+      "allp.offline": "サービス応答なし",
       "sheet.title": "設定",
       "sec.base": "ベースステーション",
       "sec.read": "読み取りと外観",
@@ -1162,6 +1165,7 @@
       "allp.sleptDone": "{n}대 절전 완료",
       "allp.wakeFailed": "켜기 실패",
       "allp.sleepFailed": "절전 실패",
+      "allp.offline": "서비스 응답 없음",
       "sheet.title": "설정",
       "sec.base": "베이스 스테이션",
       "sec.read": "읽기 및 화면",
@@ -2231,8 +2235,9 @@
           }, 2500);
         })
         .catch(function (err) {
+          // 请求本身失败（服务已退出 / 窗口指向死端口），不要伪装成「唤醒失败」
           btn.title = String(err);
-          btn.innerHTML = label("fail");
+          btn.innerHTML = svg + t("allp.offline");
           setTimeout(function () {
             btn.disabled = false;
             btn.classList.remove("busy");
