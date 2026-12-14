@@ -1681,6 +1681,9 @@
     var hasPct = (pct !== null && pct !== undefined);
     var frac = hasPct ? Math.max(0, Math.min(1, pct / 100)) : 0;
     var isBase = !!d.is_base;
+    // 基站只有一个状态源：蓝牙侧解析出的 powered（圆环和胶囊必须一致，
+    // 否则会出现「圆环是灰的、胶囊写运行中」这种自相矛盾）
+    var baseOn = isBase ? resolveBaseOn(d) : null;
     var status = isBase ? "ok" : (d.status || "unknown");
 
     if (n.el.dataset.status !== status) n.el.dataset.status = status;
@@ -1690,10 +1693,17 @@
     }
 
     var gaugeClass = "gauge" + (isBase ? " is-base" : "") +
-      (isBase && !d.active ? " idle" : "");
+      (isBase && !baseOn ? " idle" : "");
     if (n.gauge.className !== gaugeClass) n.gauge.className = gaugeClass;
 
-    setText(n.idx, "#" + String(d.display_index !== undefined ? d.display_index : d.index).padStart(2, "0"));
+    // 编号：基站按「在本列表里的先后」连续编号。
+    // 不能用 SteamVR 的设备 index —— 同一个编号会同时出现在
+    // SteamVR 枚举到的基站和蓝牙单独扫到的基站上（出现两个 #02）。
+    var no = d.is_base
+      ? baseNoMap.get(d.serial || ("idx" + d.index))
+      : (d.display_index !== undefined ? d.display_index : d.index);
+    if (no === undefined || no === null) no = d.index;
+    setText(n.idx, "#" + String(no).padStart(2, "0"));
     // 统一标签：所有卡片右上角只显示设备类型（追踪器/手柄/基站/头显），
     // 基站蓝牙独立扫描到的追加「· 蓝牙」，版本号信息归厂商文字（底部 mf）显示，避免重复
     var tagText;
@@ -1706,8 +1716,11 @@
       tagText = clsKey ? t(clsKey, { n: 1 }) : (d.class_label || t("cat.device"));
     }
     setText(n.tag, tagText);
-    setText(n.h3, d.model || t("card.unknownDevice"));
-    setText(n.devname, d.model || t("card.unknownDevice"));
+    // 基站的名称统一成「基站 2.0」：同一批硬件里，SteamVR 枚举到的会叫
+    // "Valve SR Imp"、只被蓝牙扫到的叫「基站 2.0」，两种写法混在一起像是两种设备。
+    var title = isBase ? baseTitle(d) : (d.model || t("card.unknownDevice"));
+    setText(n.h3, title);
+    setText(n.devname, title);
     setText(n.serial, d.serial || t("card.noSerial"));
     var moving = !!d.moving;
     if (n.el.classList.contains("moving") !== moving) {
@@ -1738,7 +1751,7 @@
     }
 
     var offset = isBase
-      ? (d.active ? "0.00" : RING_C.toFixed(2))
+      ? (baseOn ? "0.00" : RING_C.toFixed(2))
       : (hasPct ? (RING_C * (1 - frac)).toFixed(2) : RING_C.toFixed(2));
     if (n.val.getAttribute("stroke-dashoffset") !== offset) {
       n.val.setAttribute("stroke-dashoffset", offset);
@@ -1769,10 +1782,46 @@
   var lighthouseMap = new Map();   // 基站序列号/名称 -> {address, powered, version, err}
   var bleDevices = [];             // BLE 独立扫描到的基站（转成伪设备对象，SteamVR 没枚举也能显示）
   var powerBusy = new Set();       // 正在切换电源的基站地址
+  var baseNoMap = new Map();       // 基站卡片编号，每次渲染按列表顺序重算
+
+  /* 基站统一名称：同一批硬件可能一半被 SteamVR 枚举（叫 "Valve SR Imp"）、
+     一半只被蓝牙扫到，统一成「基站 2.0」才不会看起来像两种设备。 */
+  function baseTitle(d) {
+    return t("cat.base", { n: 1 }) + " " + (d.ver === "1.0" ? "1.0" : "2.0");
+  }
+
+  /* SteamVR 上报的序列号和蓝牙广播名写法可能不同（LHB-XXXX / XXXX / 带分隔符），
+     统一去掉分隔符和 LHB-/LHR- 前缀后再比较，避免同一台基站被当成两台。 */
+  function lhNorm(s) {
+    return String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^LH[BR]/, "");
+  }
+  function lhSame(a, b) {
+    var x = lhNorm(a), y = lhNorm(b);
+    return !!(x && y && x === y);
+  }
+
+  /* 按序列号找到蓝牙侧的这台基站；先精确匹配，再退化为归一化匹配。 */
+  function findLh(d) {
+    var direct = lighthouseMap.get((d.serial || "").toUpperCase());
+    if (direct) return direct;
+    var out = null;
+    lighthouseMap.forEach(function (lh, key) {
+      if (!out && (lhSame(key, d.serial) || lhSame(key, d.model))) out = lh;
+    });
+    return out;
+  }
+
+  /* 基站的唯一状态源：蓝牙侧 powered；查不到时才退回首字母段的 active。 */
+  function resolveBaseOn(d) {
+    if (!d.is_base) return null;
+    var lh = findLh(d);
+    if (lh && (lh.powered === true || lh.powered === false)) return lh.powered;
+    if (d.ble_only) return d.powered === true;
+    return (d.active === undefined) ? null : d.active;
+  }
 
   function updatePower(n, d) {
-    var key = (d.serial || d.model || "").toUpperCase();
-    var lh = lighthouseMap.get(key) || null;
+    var lh = findLh(d);
     var address = lh ? lh.address : null;
     var pstate = n.pstate, ptxt = n.pstateTxt;
     var pwake = n.pwake, psleep = n.psleep;
@@ -1825,13 +1874,36 @@
       .then(function (data) {
         if (!data.ok || !data.lighthouses) return;
         var map = new Map();
-        var ble = [];
-        data.lighthouses.forEach(function (lh, i) {
+        data.lighthouses.forEach(function (lh) {
           var key = (lh.name || "").toUpperCase();
           if (key) map.set(key, {
             address: lh.address, powered: lh.powered,
-            version: lh.version, err: lh.error || null
+            version: lh.version, err: lh.error || null,
+            rssi: lh.rssi, stale: !!lh.stale
           });
+        });
+
+        // SteamVR 能枚举到某台基站 → 它此刻一定在运行（休眠的基站不会被枚举）。
+        // 这是唯一可靠的正向信号，用来纠正缓存里可能过期的「休眠」：
+        // 比如用户直接用 SteamVR / 手机 App 唤醒，本工具没下发过命令，缓存就是旧的。
+        if (lastData && lastData.steamvr && lastData.steamvr.running &&
+            lastData.devices && lastData.devices.length) {
+          var vrBases = lastData.devices.filter(function (d) {
+            return d.class_raw === 4;
+          });
+          vrBases.forEach(function (d) {
+            map.forEach(function (lh, key) {
+              if (lh.powered !== true && (lhSame(key, d.serial) || lhSame(key, d.model))) {
+                lh.powered = true;
+              }
+            });
+          });
+        }
+
+        var ble = [];
+        data.lighthouses.forEach(function (lh, i) {
+          var key = (lh.name || "").toUpperCase();
+          var entry = map.get(key);
           // 转成伪设备对象：即使 SteamVR 没枚举，也能作为基站卡片显示
           ble.push({
             index: 1000 + i,
@@ -1849,8 +1921,8 @@
             angular_speed: 0,
             is_base: true,
             ble_only: true,
-            powered: lh.powered === true,   // 真实电源状态（true=运行 / false=休眠 / null=未知）
-            active: lh.powered,             // 与电源状态一致，null 表示未知（前端显示“状态未知”）
+            powered: entry ? entry.powered : lh.powered,  // 真实电源状态（true=运行 / false=休眠 / null=未知）
+            active: entry ? entry.powered : lh.powered,   // 与电源状态一致，null 表示未知
             activity: null
           });
         });
@@ -1885,11 +1957,13 @@
           lighthouseMap.forEach(function (lh, key) {
             if (lh.address === addr) lh.powered = powered;
           });
-          // 同步 BLE 伪设备对象的 active，让「运作中/待机」和环也实时变
+          // 同步 BLE 伪设备对象的 active / powered，让「运行中/休眠中」和圆环一起实时变
           bleDevices.forEach(function (b) {
-            var key = (b.serial || "").toUpperCase();
-            var lh = lighthouseMap.get(key);
-            if (lh && lh.address === addr) b.active = powered === true;
+            var lh = lighthouseMap.get((b.serial || "").toUpperCase());
+            if (lh && lh.address === addr) {
+              b.active = powered === true;
+              b.powered = powered === true;
+            }
           });
         }
       })
@@ -1902,6 +1976,14 @@
 
   function renderGrid(data, list) {
     var keys = new Set();
+    // 基站编号按本列表顺序重算，保证 #01..#0N 连续、不重复
+    baseNoMap = new Map();
+    var baseSeq = 0;
+    list.forEach(function (d) {
+      if (!d.is_base) return;
+      baseSeq += 1;
+      baseNoMap.set(d.serial || ("idx" + d.index), baseSeq);
+    });
     list.forEach(function (d, i) {
       var key = d.serial || ("idx" + d.index);
       keys.add(key);

@@ -545,6 +545,7 @@ def lighthouse_control(action: str = "", address: str = "") -> dict:
                         "powered": lh.powered,
                         "rssi": lh.rssi,
                         "error": lh.error,
+                        "stale": lh.stale,
                     }
                     for lh in items
                 ],

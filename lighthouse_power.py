@@ -32,6 +32,7 @@ from __future__ import annotations
 import asyncio
 import re
 import threading
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -42,19 +43,11 @@ V2_PWR_CHAR_UUID = "00001525-1212-efde-1523-785feabcd124"
 V2_WAKE = bytearray([0x01])
 V2_STANDBY = bytearray([0x00])
 
-# V2 电源状态（读回值的真实协议，来自 lighthouse-guard / svrbsctl / BenWoodford 逆向）：
-#   写：0x00=sleep(转子+激光全关) 0x01=on 0x02=standby(激光关、转子转)
-#   读：0x00=sleep 0x02=standby 0x08=booting(启动中)
-#       0x09=on(从 sleep 唤醒后的稳态) 0x0b=on(从 standby 唤醒后的稳态)
-#       0x01=语义含糊（BenWoodford 原注 "sometimes occurs when awake, not sure why"）
-#
-# 实测关键结论（旧固件 R:2.2.9259382）：
-#   Power State 特征的 READ 权限不可靠，读回值恒为 0x01（固定默认值），
-#   并不反映电机真实状态 —— 基站休眠时读回也是 0x01。因此 0x01 不能当作
-#   「运行中」，否则会出现「基站没转却显示运行中」的误报。
-#   只有 0x09 / 0x0b 是明确可信的 on 稳态值，0x08 是启动中（可信的过渡态）。
-_V2_ON_STATES = {0x09, 0x0B}   # 明确可信的「运行中」稳态值（不含语义含糊的 0x01）
-_V2_BOOTING = 0x08
+# V2 写入命令（写方向是可靠的）：
+#   0x00 = sleep（转子 + 激光全关）   0x01 = on
+# 读方向不可用，详见下方「V2 电源状态」说明。
+V2_WAKE = bytearray([0x01])
+V2_STANDBY = bytearray([0x00])
 
 # V1 基站：写句柄 0x0035（来自 lhctrl PROTOCOL.md）
 V1_CHAR_HANDLE = 0x0035
@@ -74,11 +67,16 @@ _MAC_RE = re.compile(r"^[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}$")
 
 
 # ---------------------------------------------------------------------------
-# 旧固件（R:2.2）电源状态读回值恒为 0x01，无法反映真实开关状态。
-# 为了在「读不到可靠状态」时仍能给出合理显示，这里持久化一份
-# 「每台基站最后已知的电源状态」缓存（按蓝牙地址记录）。
-# 写命令（唤醒/休眠）本身是可靠的，写入成功即更新缓存；
-# scan 读回 0x01（语义含糊）时回退用缓存值，避免「明明开着却显示状态未知」。
+# V2 电源状态：**固件根本不提供可读状态**（已实测确认，固件 R:2.2.9259382 / 型号 1004）：
+#   · 00001525（电源）特征只有 write 权限 —— 读它得到的是 Windows BLE 的占位值 0x00，
+#     恒等于「休眠」，跟真实开关状态毫无关系。旧代码据此判断，必然全判休眠。
+#   · 00001524 读回的是**射频信道**（读回 01，与广播 manufacturer data 的 byte2 一致），
+#     不是电源状态。
+#   · 服务 00000000-0060-7990-5544-1cce81af42f0 下那个 48 字节可读块是每台不同的
+#     真实数据（含浮点校准值），但休眠 / 唤醒两种状态下**逐字节完全相同**，不含状态位。
+#   · 广播里的 manufacturer data 只有信道在变，其余固定，同样没有状态位。
+# 结论：V2 基站的状态只能靠「我们自己下发过的命令」得知，任何「读回」都是假的。
+# 因此这里不再读 0x1525，状态一律取持久化缓存（写命令是可靠的）。
 # ---------------------------------------------------------------------------
 def _state_cache_path() -> Path:
     import os
@@ -119,6 +117,24 @@ def _set_state_cache(address: str, powered: bool | None) -> None:
     _save_state_cache(cache)
 
 
+def _state_cache_get(address: str) -> bool | None:
+    """取某台基站最后已知的电源状态；没有记录返回 None。"""
+    if not address:
+        return None
+    val = _load_state_cache().get(address.upper())
+    return val if isinstance(val, bool) else None
+
+
+# ---------------------------------------------------------------------------
+# 扫描结果短期记忆
+# 基站广播是周期性的，单轮扫描经常漏台（实测 4 台里偶发只扫到 3 台）。
+# 这里记住最近看到过的基站，TTL 内即使本轮没扫到也保留，
+# 避免「这次只显示 3 台」「一键唤醒漏掉一台」「卡片编号来回跳」。
+# ---------------------------------------------------------------------------
+_SCAN_MEMO: dict[str, tuple[str, int | None, float]] = {}
+_SCAN_MEMO_TTL = 90.0
+
+
 @dataclass
 class Lighthouse:
     """一台被识别到的基站。"""
@@ -128,6 +144,7 @@ class Lighthouse:
     powered: bool | None = None  # None 表示未知
     rssi: int | None = None
     error: str | None = None
+    stale: bool = False        # 本轮扫描没看到，来自短期记忆（仍在 TTL 内）
 
 
 @dataclass
@@ -136,6 +153,8 @@ class LighthouseController:
 
     _loop: asyncio.AbstractEventLoop | None = field(default=None, repr=False)
     _ready: threading.Event = field(default_factory=threading.Event, repr=False)
+    _scan_lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+    _scan_cache: dict = field(default_factory=dict, repr=False)
 
     def _ensure_loop(self) -> asyncio.AbstractEventLoop:
         if self._loop is None or self._loop.is_closed():
@@ -170,7 +189,7 @@ class LighthouseController:
         """返回 [(name, address, rssi), ...]，只保留名字像基站的设备。
 
         基站 BLE 广播是周期性的（约 1~3 秒一包），单次短扫描可能漏掉信号弱的台。
-        这里做两轮扫描再按地址去重，尽量扫全，避免「总有一台没扫到」。
+        这里做两轮扫描再按地址去重，漏掉的那台由 scan() 里的短期记忆补上。
         """
         merged: dict[str, tuple] = {}
         for _ in range(2):
@@ -179,7 +198,7 @@ class LighthouseController:
                 name = (getattr(dev, "name", None) or adv.local_name or "").strip()
                 upper = name.upper()
                 if not name or not (upper.startswith("LHB-") or "LIGHTHOUSE" in upper
-                                    or "BASE STATION" in upper or "BS-" in upper):
+                                    or "BASE STATION" in upper):
                     continue
                 rssi = getattr(adv, "rssi", None)
                 # 去重：同名/同地址只保留一条（保留 rssi 更强的一次）
@@ -190,93 +209,173 @@ class LighthouseController:
     def scan(self, timeout: float = 4.0, probe: bool = True) -> list[Lighthouse]:
         if not BLE_AVAILABLE:
             return []
+        # 单次扫描要十几秒（两轮广播 + 逐台连接探测），而界面每 12 秒就来一次。
+        # 不做互斥的话会有多路 BLE 扫描/连接同时进行，互相抢射频导致服务枚举失败、
+        # 状态忽有忽无 —— 这正是「基站读取不准确」的重要成因之一。
+        if self._scan_lock.acquire(blocking=False):
+            try:
+                return self._scan_locked(timeout, probe)
+            finally:
+                self._scan_lock.release()
+        # 已有扫描在跑：有旧结果就直接返回（轮询不阻塞），否则等这一轮跑完再复用。
+        cached = list(self._scan_cache.get("items") or [])
+        if cached:
+            return cached
+        if self._scan_lock.acquire(timeout=60.0):
+            self._scan_lock.release()
+            cached = list(self._scan_cache.get("items") or [])
+            if cached:
+                return cached
+            if not self._scan_lock.acquire(blocking=False):
+                return []
+        try:
+            return self._scan_locked(timeout, probe)
+        finally:
+            self._scan_lock.release()
+
+    def _scan_locked(self, timeout: float, probe: bool) -> list[Lighthouse]:
         try:
             found = self._call(self._scan_raw(timeout))
         except Exception:
             found = []
-        result = []
+
+        # 写入短期记忆并清理过期项
+        now = time.time()
+        seen_now: set[str] = set()
         for name, addr, rssi in found:
-            result.append(Lighthouse(address=addr, name=name, rssi=rssi))
+            key = addr.upper()
+            seen_now.add(key)
+            _SCAN_MEMO[key] = (name, rssi, now)
+        for key in list(_SCAN_MEMO):
+            if now - _SCAN_MEMO[key][2] > _SCAN_MEMO_TTL:
+                _SCAN_MEMO.pop(key, None)
+
+        # 合并「本轮扫到」+「TTL 内见过」，按基站名稳定排序，
+        # 保证卡片编号不随扫描顺序来回跳。
+        rows = sorted(_SCAN_MEMO.items(), key=lambda kv: kv[1][0].upper())
+        result = [
+            Lighthouse(address=addr, name=name, rssi=rssi,
+                       stale=(addr not in seen_now))
+            for addr, (name, rssi, _ts) in rows
+        ]
+
         # 尝试补齐版本与电源状态（能连上才补，连不上也不报错）。
         # probe=False 时只做广播扫描、不逐个连接，速度快很多（用于一键休眠/唤醒）。
-        if probe:
-            for lh in result:
-                try:
-                    self._probe(lh)
-                except Exception:
-                    pass
+        if probe and result:
+            try:
+                self._call(self._probe_many(result), timeout=60.0)
+            except Exception:
+                pass
+        self._scan_cache["items"] = result
         return result
 
     # ------------------------------------------------------------ 探测
-    async def _get_services(self, client):
-        """返回服务列表（可能不完整的缓存兜底为空列表）。
+    async def _enumerate(self, address: str, attempts: int = 2):
+        """连接并拿到完整服务表。
 
-        bleak 连接后 client.services 应已枚举完整；这里仅做空值兜底，
-        避免遍历 None 报错。连接不稳定导致 services 为空时，外层会重试连接。
+        Windows 蓝牙服务枚举**偶发不全**（实测同一台基站连 4 次，
+        分别返回 6/6/4/5 个服务，缺的正好是电源服务 0x1523）。
+        枚举不到电源服务时断开重连再试，最多 attempts 次；
+        仍拿不到就返回「服务最多的那次」，让上层按 V1 兜底。
         """
-        services = getattr(client, "services", None)
-        return list(services) if services else []
+        best_client, best_svcs = None, []
+        for i in range(attempts):
+            client = BleakClient(address, timeout=10)
+            try:
+                await client.connect()
+                svcs = list(getattr(client, "services", None) or [])
+            except Exception:
+                try:
+                    await client.disconnect()
+                except Exception:
+                    pass
+                if i + 1 < attempts:
+                    await asyncio.sleep(0.6)
+                continue
+            if any(str(s.uuid).lower() == V2_PWR_SERVICE_UUID for s in svcs):
+                if best_client is not None:
+                    try:
+                        await best_client.disconnect()
+                    except Exception:
+                        pass
+                return client, svcs
+            if len(svcs) > len(best_svcs):
+                if best_client is not None:
+                    try:
+                        await best_client.disconnect()
+                    except Exception:
+                        pass
+                best_client, best_svcs = client, svcs
+            else:
+                try:
+                    await client.disconnect()
+                except Exception:
+                    pass
+            if i + 1 < attempts:
+                await asyncio.sleep(0.6)
+        return best_client, best_svcs
 
     async def _probe_async(self, lh: Lighthouse) -> None:
-        async with BleakClient(lh.address, timeout=10) as client:
-            services = await self._get_services(client)
-            # V2：看有没有电源服务/特征
-            for s in services:
-                if str(s.uuid).lower() == V2_PWR_SERVICE_UUID:
-                    for c in s.characteristics:
-                        if str(c.uuid).lower() == V2_PWR_CHAR_UUID:
-                            lh.version = 2
-                            lh.powered = await self._read_v2(client)
-                            return
-            # 没找到 V2 服务时，先试 V1 的 0x0035 句柄协议；
-            # 若读不到（连接不稳/服务枚举不全），保持默认 V2 而非误判为 V1。
-            # 现代 LHB- 基站基本都是 V2，V1 只出现在 HTC Vive 一代。
+        cached = _state_cache_get(lh.address)
+        client, services = await self._enumerate(lh.address)
+
+        if client is None:
+            # 完全连不上：不要把状态打成「未知」，用缓存兜底。
+            lh.powered = cached
+            return
+        try:
+            has_v2 = any(str(s.uuid).lower() == V2_PWR_SERVICE_UUID
+                         for s in services)
+            if has_v2:
+                lh.version = 2
+                # V2 无法读回电源状态，只能取「最后已知状态」
+                lh.powered = cached
+                return
+            # 没找到 V2 电源服务：再试 V1 的 0x0035 句柄协议
             v1 = await self._read_v1(client)
             if v1 is not None:
                 lh.version = 1
                 lh.powered = v1
-            # 否则 lh.version 保持初始默认（2），powered 保持 None（未知）
+            else:
+                # 判定不了版本：保持 V2（现代 LHB- 基本都是 V2），状态仍用缓存
+                lh.version = 2
+                lh.powered = cached
+        finally:
+            try:
+                await client.disconnect()
+            except Exception:
+                pass
 
     def _probe(self, lh: Lighthouse) -> None:
         try:
-            self._call(self._probe_async(lh))
+            self._call(self._probe_safe(lh))
         except Exception as exc:
             lh.error = str(exc)
+            # 探测异常也不丢状态
+            if lh.powered is None:
+                lh.powered = _state_cache_get(lh.address)
 
-    # ------------------------------------------------------------ 读电源
-    async def _read_v2(self, client) -> bool | None:
-        # 实测结论（固件 R:2.2.9259382 的 4 台 LHB- 基站）：
-        #   Power State 特征的读回值不稳定 —— 唤醒后仍可能读回 0x00/0x01，
-        #   同一台在不同时刻读回 0x01 / 0x00 交替，无法作为真实开关状态的依据。
-        # 因此这里**优先用「最后已知状态」缓存**（软件自己操作过、写入命令可靠的
-        # 结果），读回值只作兜底：缓存没有时才参考读回值，且只有明确可信的
-        # on(0x09/0x0b/0x08) 才判运行、明确的 off(0x00/0x02) 才判休眠，
-        # 其余（0x01 等含糊值）一律「未知」。
-        addr = getattr(client, "address", None)
-        if addr:
-            cached = _load_state_cache().get(addr.upper())
-            if cached in (True, False):
-                return cached
-
+    async def _probe_safe(self, lh: Lighthouse) -> None:
+        """单台探测 + 异常兜底（供并发调用，不向外抛）。"""
         try:
-            val = await client.read_gatt_char(V2_PWR_CHAR_UUID)
-        except Exception:
-            return None
-        if val is None:
-            return None
-        b = bytes(val)
-        if not b:
-            return None
-        state = b[0]
-        # 0x08 = booting（正在启动），视为「已通电/即将运行」，返回 True 避免误报休眠
-        if state in _V2_ON_STATES or state == _V2_BOOTING:
-            return True
-        if state == 0x00:   # sleep
-            return False
-        if state == 0x02:   # standby（激光关、转子转）—— 算「待机」
-            return False
-        # 其它未知状态（含 0x01）：返回 None（未知）
-        return None
+            await self._probe_async(lh)
+        except Exception as exc:
+            lh.error = str(exc)
+            if lh.powered is None:
+                lh.powered = _state_cache_get(lh.address)
+
+    async def _probe_many(self, items: list[Lighthouse]) -> None:
+        """小批量并发探测，缩短整体扫描耗时。
+
+        和 _set_all_async 一样每次只并发 2 台：Windows 通常只有一个蓝牙无线电，
+        4 台同时建连会互相争抢，反而更容易出现服务枚举不全。
+        """
+        batch = 2
+        for i in range(0, len(items), batch):
+            chunk = items[i:i + batch]
+            await asyncio.gather(*[self._probe_safe(x) for x in chunk])
+            if i + batch < len(items):
+                await asyncio.sleep(0.3)
 
     async def _read_v1(self, client) -> bool | None:
         try:
@@ -319,13 +418,11 @@ class LighthouseController:
     # ------------------------------------------------------------ 对外动作
     async def _set_async(self, address: str, wake: bool) -> dict:
         async with BleakClient(address, timeout=10) as client:
-            services = await self._get_services(client)
-            is_v2 = False
+            services = list(getattr(client, "services", None) or [])
             for s in services:
                 if str(s.uuid).lower() == V2_PWR_SERVICE_UUID:
                     for c in s.characteristics:
                         if str(c.uuid).lower() == V2_PWR_CHAR_UUID:
-                            is_v2 = True
                             await self._set_v2(client, wake)
                             # 写入命令本身是可靠的（写 0x01 唤醒 / 0x00 休眠），
                             # 而读回值在旧固件下不稳定（唤醒后仍可能读回 0x00/0x01），
