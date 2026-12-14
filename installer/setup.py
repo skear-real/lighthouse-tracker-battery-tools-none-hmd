@@ -123,35 +123,39 @@ def write_uninstall_key(install_dir: str, exe_size: int) -> None:
 # ---------------------------------------------------------------- 安装主流程
 def run_install(install_dir: str, desktop: bool, startmenu: bool,
                 autostart: bool, prog: callable) -> bool:
-    """执行安装。prog 是回调 prog(percent, text)。"""
+    """执行安装。prog 是回调 prog(percent, key, detail=None)。
+
+    key 是稳定的进度标识（read/mkdir/copy/…），由界面层负责翻译，
+    这样安装器才能做多语言；detail 只在 key == "failed" 时带错误信息。
+    """
     install_dir = str(Path(install_dir))
     try:
-        prog(5, "读取安装内容…")
+        prog(5, "read")
         app_dir, ico_bytes, uni_bytes = load_embedded()
 
-        prog(15, "创建安装目录…")
+        prog(15, "mkdir")
         Path(install_dir).mkdir(parents=True, exist_ok=True)
 
-        prog(30, "写入主程序…")
+        prog(30, "copy")
         # onedir 结构：把整个文件夹内容（TrackerBattery.exe + _internal/）复制到安装目录
         exe_path = Path(install_dir) / APP_EXE
         _copy_tree(app_dir, Path(install_dir))
 
-        prog(40, "写入图标…")
+        prog(40, "icon")
         ico_path = Path(install_dir) / "icon.ico"
         ico_path.write_bytes(ico_bytes)
 
-        prog(50, "写入卸载器…")
+        prog(50, "uninstaller")
         if uni_bytes:
             (Path(install_dir) / "uninstall.exe").write_bytes(uni_bytes)
         else:
             write_uninstaller(install_dir)
 
-        prog(60, "注册卸载信息…")
+        prog(60, "registry")
         write_uninstall_key(install_dir, _dir_size(Path(install_dir)))
 
         if desktop:
-            prog(70, "创建桌面快捷方式…")
+            prog(70, "desktop")
             desktop_dir = _desktop_dir()
             if desktop_dir:
                 create_shortcut(
@@ -159,7 +163,7 @@ def run_install(install_dir: str, desktop: bool, startmenu: bool,
                     str(exe_path))
 
         if startmenu:
-            prog(78, "创建开始菜单快捷方式…")
+            prog(78, "startmenu")
             sm_dir = _startmenu_dir()
             if sm_dir:
                 Path(sm_dir).mkdir(parents=True, exist_ok=True)
@@ -168,14 +172,14 @@ def run_install(install_dir: str, desktop: bool, startmenu: bool,
                     str(exe_path))
 
         if autostart:
-            prog(85, "设置开机自启…")
+            prog(85, "autostart")
             set_autostart(True, str(exe_path))
 
-        prog(95, "完成…")
+        prog(95, "finish")
         return True
     except Exception as exc:
         log(f"run_install failed: {exc}")
-        prog(100, f"安装失败：{exc}")
+        prog(100, "failed", str(exc))
         return False
 
 

@@ -10,8 +10,11 @@
 * 安装包：从 [Releases](../../releases) 下载 `TrackerBattery-Setup.exe`，双击安装
 * 安装向导是**单窗口**：可以直接改「安装位置」，也可以点「浏览…」挑文件夹，
   另外两个勾选框控制是否创建桌面 / 开始菜单快捷方式
+* 安装向导本身支持 **中文 / English / 日本語 / 한국어** 四种语言，右上角点一下即时切换，
+  **默认英文**（选择会记住，下次运行沿用）
 * 默认装到 `%LOCALAPPDATA%\TrackerBattery\`（普通权限即可写，不需要管理员），
   装过一次后再运行安装包会自动沿用上次的目录
+* 如果程序正在运行，安装向导会提示先关闭，确认后自动结束进程再覆盖安装
 * 程序是 onedir 结构（`TrackerBattery.exe` + `_internal/`），**整个文件夹**可以拷到别的电脑或 U 盘直接用
 
 ![安装向导](docs/setup.png)
@@ -379,8 +382,8 @@ python -m PyInstaller setup.spec --noconfirm
 | 项 | 值 |
 | --- | --- |
 | 版本 | 1.1.0 |
-| 大小 | 27,115,030 字节 |
-| MD5 | `0b53d96876972a9af3c00da555db8c57` |
+| 大小 | 27,122,603 字节 |
+| MD5 | `1865e0ee4ddca10302fcb6620247811e` |
 
 内嵌主程序 `TrackerBattery.exe`：
 

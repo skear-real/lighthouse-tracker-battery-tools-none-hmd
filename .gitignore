@@ -14,6 +14,7 @@ build_t2/
 build_t3/
 build_t4/
 build_t5/
+build_t6/
 dist/
 dist_build/
 dist_b2/
@@ -21,11 +22,13 @@ installer/build/
 installer/build_t3/
 installer/build_t4/
 installer/build_t5/
+installer/build_t6/
 installer/dist/
 installer/dist_b2/
 installer/dist_b3/
 installer/dist_b4/
 installer/dist_b5/
+installer/dist_b6/
 installer/payload/
 *.spec.bak
 
