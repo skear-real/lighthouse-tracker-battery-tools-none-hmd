@@ -61,7 +61,11 @@ SETTINGS_FILE = data_dir() / "settings.json"
 # 界面「设置」里的开关存这里；缺省值保持和以前的行为一致
 # base_follow   —— 随 SteamVR 联动基站（daemon：SteamVR 上下沿唤醒/休眠）
 # base_on_app   —— 基站随软件开启关闭（软件启动唤醒、关闭休眠，与 SteamVR 无关）
-DEFAULT_SETTINGS = {"headless": True, "base_follow": False, "base_on_app": False}
+# lang          —— 界面语言：zh / en / ja / ko
+DEFAULT_SETTINGS = {"headless": True, "base_follow": False, "base_on_app": False,
+                    "lang": "zh"}
+# 支持的语言，和 ui.html 里的 I18N 词表保持一致
+LANGS = ("zh", "en", "ja", "ko")
 
 # 「随 SteamVR 联动基站」：SteamVR 未连接时，每隔这么久重试一次休眠，
 # 避免每轮循环都扫 BLE（太耗资源），又能兜住关闭瞬间漏掉的情况。
@@ -471,6 +475,7 @@ def settings_state() -> dict:
         "headless": bool(cfg.get("headless", True)),
         "base_follow": bool(cfg.get("base_follow", False)),
         "base_on_app": bool(cfg.get("base_on_app", False)),
+        "lang": str(cfg.get("lang") or "zh"),
         "headless_busy": _headless_busy,
         "runtime_installed": vr_runtime_dir() is not None,
         "hmd": _real_hmd_connected(),
@@ -503,6 +508,10 @@ def settings_control(action: str = "") -> dict:
         write_settings(base_on_app=True)
     elif action == "base-on-app-off":
         write_settings(base_on_app=False)
+    elif action.startswith("lang-"):
+        code = action[5:]
+        if code in LANGS:
+            write_settings(lang=code)
     return settings_state()
 
 

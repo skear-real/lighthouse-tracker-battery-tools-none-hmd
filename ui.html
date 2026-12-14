@@ -142,7 +142,7 @@
   .stat .k{font-size:11.5px;color:var(--txt-mute);letter-spacing:.01em}
   .stat .v{margin-top:5px;font-size:25px;font-weight:600;letter-spacing:-.03em;
     font-variant-numeric:tabular-nums;line-height:1.08}
-  .stat .v small{font-size:12px;font-weight:400;color:var(--txt-mute);margin-left:2px;
+  .stat .v small{font-size:12px;font-weight:400;color:var(--txt-mute);margin-left:5px;
     letter-spacing:0}
   .stat.bad .v{color:var(--low)}
   .stat.good .v{color:var(--ok)}
@@ -436,6 +436,18 @@
   .row .seg{margin-left:auto;flex:0 0 auto;height:30px}
   .row .seg button{padding:0 9px;font-size:12px}
   .sheet-tip{margin:14px 20px 0;font-size:11.5px;line-height:1.65;color:var(--txt-mute)}
+  /* 语言选择：2×2 网格，四语并列，选中项用强调色 */
+  .langgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 20px 14px}
+  .langgrid button{
+    height:36px;border:0;border-radius:10px;font:inherit;font-size:13px;font-weight:500;
+    cursor:pointer;color:var(--txt);background:var(--seg-bg);transition:.18s;
+  }
+  .langgrid button:hover{box-shadow:var(--shadow-lift)}
+  .langgrid button:active{transform:scale(.98)}
+  .langgrid button[aria-pressed="true"]{
+    background:var(--accent);color:#fff;
+    box-shadow:0 2px 10px -4px rgba(0,122,255,.85);
+  }
   .row .toggle .track{width:44px;height:26px}
   .row .toggle .knob{width:22px;height:22px}
   .row .toggle input:checked + .track .knob{left:20px}
@@ -471,14 +483,14 @@
       </div>
     </div>
     <div class="tools">
-      <span class="pill" id="status"><span class="dot"></span><span id="statusText">连接中…</span></span>
-      <button class="btn" id="refresh" title="立即刷新 (R)">
+      <span class="pill" id="status"><span class="dot"></span><span id="statusText" data-i18n="status.connecting">连接中…</span></span>
+      <button class="btn" id="refresh" title="立即刷新 (R)" data-i18n-title="btn.refreshTitle">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
           <path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/>
         </svg>
-        刷新
+        <span data-i18n="btn.refresh">刷新</span>
       </button>
-      <button class="btn icon" id="settingsBtn" title="设置" aria-label="设置" aria-haspopup="dialog">
+      <button class="btn icon" id="settingsBtn" title="设置" aria-label="设置" aria-haspopup="dialog" data-i18n-title="btn.settings">
         <svg viewBox="0 0 24 24" fill="none">
           <circle cx="12" cy="12" r="3"/>
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
@@ -491,20 +503,20 @@
   <section class="stats" id="stats"></section>
 
   <div class="filterbar">
-    <span class="lbl">显示</span>
-    <button class="chip" data-filter="tracker" aria-pressed="true">追踪器</button>
-    <button class="chip" data-filter="controller" aria-pressed="false">手柄</button>
-    <button class="chip" data-filter="base" aria-pressed="false">基站</button>
-    <button class="chip" data-filter="hmd" aria-pressed="false">头显</button>
-    <button class="chip" data-filter="all" aria-pressed="false">全部</button>
+    <span class="lbl" data-i18n="filter.label">显示</span>
+    <button class="chip" data-filter="tracker" aria-pressed="true" data-i18n="filter.tracker">追踪器</button>
+    <button class="chip" data-filter="controller" aria-pressed="false" data-i18n="filter.controller">手柄</button>
+    <button class="chip" data-filter="base" aria-pressed="false" data-i18n="filter.base">基站</button>
+    <button class="chip" data-filter="hmd" aria-pressed="false" data-i18n="filter.hmd">头显</button>
+    <button class="chip" data-filter="all" aria-pressed="false" data-i18n="filter.all">全部</button>
     <span class="grow"></span>
-    <button class="all-btn wake" id="wakeAll" type="button" title="一键唤醒全部基站">
+    <button class="all-btn wake" id="wakeAll" type="button" title="一键唤醒全部基站" data-i18n-title="all.wakeTitle">
       <svg viewBox="0 0 24 24"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/></svg>
-      一键唤醒
+      <span data-i18n="all.wake">一键唤醒</span>
     </button>
-    <button class="all-btn sleep" id="sleepAll" type="button" title="一键休眠全部基站">
+    <button class="all-btn sleep" id="sleepAll" type="button" title="一键休眠全部基站" data-i18n-title="all.sleepTitle">
       <svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="2"/></svg>
-      一键休眠
+      <span data-i18n="all.sleep">一键休眠</span>
     </button>
     <span class="stamp" id="stamp">--:--:--</span>
   </div>
@@ -517,18 +529,26 @@
 <div class="sheet-mask" id="settingsMask" hidden>
   <div class="sheet" id="settingsSheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
     <div class="sheet-head">
-      <h2 id="sheetTitle">设置</h2>
-      <button class="sheet-x" id="sheetClose" aria-label="关闭设置">
+      <h2 id="sheetTitle" data-i18n="sheet.title">设置</h2>
+      <button class="sheet-x" id="sheetClose" aria-label="关闭设置" data-i18n-title="btn.closeSettings">
         <svg viewBox="0 0 24 24" fill="none"><path d="M5 5l14 14M19 5L5 19"/></svg>
       </button>
+    </div>
+
+    <div class="sheet-sec" data-i18n="sec.lang">语言</div>
+    <div class="langgrid" id="langSeg" role="group" aria-label="语言" data-i18n-title="sec.lang">
+      <button type="button" data-lang="zh" aria-pressed="true">中文</button>
+      <button type="button" data-lang="en" aria-pressed="false">English</button>
+      <button type="button" data-lang="ja" aria-pressed="false">日本語</button>
+      <button type="button" data-lang="ko" aria-pressed="false">한국어</button>
     </div>
 
     <div class="sheet-sec">SteamVR</div>
     <div class="group">
       <div class="row" id="rowHeadless">
         <div class="rt">
-          <div class="rl">免头显模式</div>
-          <div class="rd">没有头显也能拉起 SteamVR 读取电量</div>
+          <div class="rl" data-i18n="row.headless">免头显模式</div>
+          <div class="rd" data-i18n="row.headlessDesc">没有头显也能拉起 SteamVR 读取电量</div>
         </div>
         <label class="toggle" for="headlessToggle">
           <input type="checkbox" id="headlessToggle">
@@ -537,8 +557,8 @@
       </div>
       <div class="row" id="rowFollow">
         <div class="rt">
-          <div class="rl">随 SteamVR 自动开关</div>
-          <div class="rd">SteamVR 启动时自动弹出窗口，关闭时自动收走</div>
+          <div class="rl" data-i18n="row.follow">随 SteamVR 自动开关</div>
+          <div class="rd" data-i18n="row.followDesc">SteamVR 启动时自动弹出窗口，关闭时自动收走</div>
         </div>
         <label class="toggle" for="followToggle">
           <input type="checkbox" id="followToggle">
@@ -547,12 +567,12 @@
       </div>
     </div>
 
-    <div class="sheet-sec">基站</div>
+    <div class="sheet-sec" data-i18n="sec.base">基站</div>
     <div class="group">
       <div class="row" id="rowBaseOnApp">
         <div class="rt">
-          <div class="rl">基站随软件开启关闭</div>
-          <div class="rd">打开软件时唤醒全部基站，关闭软件时休眠全部基站</div>
+          <div class="rl" data-i18n="row.baseOnApp">基站随软件开启关闭</div>
+          <div class="rd" data-i18n="row.baseOnAppDesc">打开软件时唤醒全部基站，关闭软件时休眠全部基站</div>
         </div>
         <label class="toggle" for="baseOnAppToggle">
           <input type="checkbox" id="baseOnAppToggle">
@@ -561,8 +581,8 @@
       </div>
       <div class="row" id="rowBaseFollow">
         <div class="rt">
-          <div class="rl">基站随 SteamVR 联动</div>
-          <div class="rd">SteamVR 启动时唤醒基站，关闭时休眠基站</div>
+          <div class="rl" data-i18n="row.baseFollow">基站随 SteamVR 联动</div>
+          <div class="rd" data-i18n="row.baseFollowDesc">SteamVR 启动时唤醒基站，关闭时休眠基站</div>
         </div>
         <label class="toggle" for="baseFollowToggle">
           <input type="checkbox" id="baseFollowToggle">
@@ -571,53 +591,703 @@
       </div>
     </div>
 
-    <div class="sheet-sec">读取与外观</div>
+    <div class="sheet-sec" data-i18n="sec.read">读取与外观</div>
     <div class="group">
       <div class="row" id="rowRate">
         <div class="rt">
-          <div class="rl">电池读取频率</div>
-          <div class="rd">多久向 SteamVR 读一次电量</div>
+          <div class="rl" data-i18n="row.rate">电池读取频率</div>
+          <div class="rd" data-i18n="row.rateDesc">多久向 SteamVR 读一次电量</div>
         </div>
-        <div class="seg" id="rate" role="group" aria-label="电池读取频率">
+        <div class="seg" id="rate" role="group" aria-label="电池读取频率" data-i18n-title="row.rate">
           <button data-rate="1500" aria-pressed="true">1.5s</button>
           <button data-rate="5000" aria-pressed="false">5s</button>
           <button data-rate="15000" aria-pressed="false">15s</button>
-          <button data-rate="0" aria-pressed="false">暂停</button>
+          <button data-rate="0" aria-pressed="false" data-i18n="rate.pause">暂停</button>
         </div>
       </div>
       <div class="row" id="rowTheme">
         <div class="rt">
-          <div class="rl">主题色调</div>
-          <div class="rd">浅色、深色，或跟随系统</div>
+          <div class="rl" data-i18n="row.theme">主题色调</div>
+          <div class="rd" data-i18n="row.themeDesc">浅色、深色，或跟随系统</div>
         </div>
-        <div class="seg" id="themeSeg" role="group" aria-label="主题色调">
-          <button data-mode="light" aria-pressed="false">浅色</button>
-          <button data-mode="dark" aria-pressed="false">深色</button>
-          <button data-mode="auto" aria-pressed="true">自动</button>
+        <div class="seg" id="themeSeg" role="group" aria-label="主题色调" data-i18n-title="row.theme">
+          <button data-mode="light" aria-pressed="false" data-i18n="theme.light">浅色</button>
+          <button data-mode="dark" aria-pressed="false" data-i18n="theme.dark">深色</button>
+          <button data-mode="auto" aria-pressed="true" data-i18n="theme.auto">自动</button>
         </div>
       </div>
     </div>
 
-    <div class="sheet-sec">当前状态</div>
+    <div class="sheet-sec" data-i18n="sec.now">当前状态</div>
     <div class="group">
       <div class="row ro"><span class="rl">SteamVR</span><span class="rv" id="stVr">--</span></div>
-      <div class="row ro"><span class="rl">头显</span><span class="rv" id="stHmd">--</span></div>
-      <div class="row ro"><span class="rl">后台守候</span><span class="rv" id="stDaemon">--</span></div>
+      <div class="row ro"><span class="rl" data-i18n="st.hmd">头显</span><span class="rv" id="stHmd">--</span></div>
+      <div class="row ro"><span class="rl" data-i18n="st.daemon">后台守候</span><span class="rv" id="stDaemon">--</span></div>
     </div>
 
-    <div class="sheet-sec">说明</div>
+    <div class="sheet-sec" data-i18n="sec.note">说明</div>
     <div class="group">
-      <div class="row ro"><span class="rl">数据来源：SteamVR 运行时（OpenVR · Prop_DeviceBatteryPercentage）</span></div>
+      <div class="row ro"><span class="rl" data-i18n="note.source">数据来源：SteamVR 运行时（OpenVR · Prop_DeviceBatteryPercentage）</span></div>
       <div class="row ro"><span class="rl" id="footnote">电量低于 20% 会标红提示</span></div>
     </div>
 
-    <p class="sheet-tip" id="sheetTip">四项设置都会被记住，下次打开窗口继续生效。免头显只在没有接真实头显时启用，接上头显后会自动让开。</p>
+    <p class="sheet-tip" id="sheetTip" data-i18n="tip.default">四项设置都会被记住，下次打开窗口继续生效。免头显只在没有接真实头显时启用，接上头显后会自动让开。</p>
   </div>
 </div>
 
 <script>
 (function () {
   "use strict";
+
+  /* ----------------------------- 多语言 ------------------------------
+     词表按语义键组织；值是字符串，或 {one, other} 用于英文单复数。
+     文案里的 {n} / {pct} / {time} 由 t() 的第二参数插值。 */
+  var LANGS = [
+    { code: "zh", label: "中文" },
+    { code: "en", label: "English" },
+    { code: "ja", label: "日本語" },
+    { code: "ko", label: "한국어" }
+  ];
+
+  var I18N = {
+    zh: {
+      "status.connecting": "连接中…",
+      "btn.refresh": "刷新",
+      "btn.refreshTitle": "立即刷新 (R)",
+      "btn.settings": "设置",
+      "btn.closeSettings": "关闭设置",
+      "filter.label": "显示",
+      "filter.tracker": "追踪器",
+      "filter.controller": "手柄",
+      "filter.base": "基站",
+      "filter.hmd": "头显",
+      "filter.all": "全部",
+      "all.wake": "一键唤醒",
+      "all.wakeTitle": "一键唤醒全部基站",
+      "all.sleep": "一键休眠",
+      "all.sleepTitle": "一键休眠全部基站",
+      "pwr.wake": "唤醒",
+      "pwr.sleep": "休眠",
+      "stat.connected": "已连接设备",
+      "stat.category": "设备分类",
+      "stat.min": "最低电量",
+      "stat.low": "低电量",
+      "unit.devices": "台",
+      "unit.pcs": "个",
+      "cat.tracker": "追踪器",
+      "cat.controller": "手柄",
+      "cat.base": "基站",
+      "cat.hmd": "头显",
+      "cat.device": "设备",
+      "dev.running": "运行中",
+      "dev.sleeping": "休眠中",
+      "dev.unknown": "状态未知",
+      "dev.noBattery": "该设备不上报电量",
+      "dev.batteryUnknown": "电量未知",
+      "dev.charging": "充电中",
+      "dev.low": "电量偏低",
+      "dev.mid": "电量一般",
+      "dev.good": "状态良好",
+      "card.moving": "运动中",
+      "card.unknownDevice": "未知设备",
+      "card.noSerial": "无序列号",
+      "card.working": "运作中",
+      "card.standby": "待机",
+      "card.remain": "剩余 {n}%",
+      "card.bt": " · 蓝牙",
+      "ps.scan": "待扫描",
+      "ps.switching": "切换中…",
+      "ps.failed": "连接失败",
+      "ps.on": "运行中",
+      "ps.off": "休眠中",
+      "pill.notInstalled": "未安装 SteamVR",
+      "pill.disconnected": "SteamVR 未连接",
+      "pill.connected": "已连接 · {n} 台设备",
+      "pill.mock": "（演示）",
+      "ban.noVr": "无法连接 SteamVR",
+      "ban.installHint": "未检测到 SteamVR 运行时，请先安装 SteamVR。",
+      "ban.startHint": "请先启动 SteamVR，并确认追踪器已开机、已配对（dongle 已插好）。",
+      "ban.bleFound": "蓝牙已发现 {n} 台基站",
+      "ban.bleCan": "，可直接唤醒/休眠（无需 SteamVR）。",
+      "ban.bleNeed": "追踪器 / 手柄 / 头显的电量仍需 SteamVR 上报。",
+      "ban.lowTitle": "{n} 台设备电量低于 {pct}%",
+      "ban.lowTail": "，建议尽快充电。",
+      "ban.lowColon": "：",
+      "ban.lowItem": "{model} #{idx}（{pct}%）",
+      "list.sep": "、",
+      "stamp.updated": "更新于 {time}",
+      "foot.mock": "演示数据模式（--mock）",
+      "foot.low": "电量低于 {n}% 会标红提示",
+      "err.localService": "无法连接本地服务",
+      "err.connecting": "正在连接…",
+      "empty.tracker.title": "没有检测到追踪器",
+      "empty.tracker.a": "确认追踪器已开机（指示灯常亮）",
+      "empty.tracker.b": "确认 dongle 已插好并在 SteamVR 中配对",
+      "empty.controller.title": "没有检测到手柄",
+      "empty.controller.a": "确认手柄已开机",
+      "empty.controller.b": "确认手柄已在 SteamVR 中配对并握手",
+      "empty.base.title": "没有检测到基站",
+      "empty.base.a": "确认基站已接通电源",
+      "empty.base.b": "确认电脑蓝牙已开启、基站处于蓝牙范围内",
+      "empty.hmd.title": "没有检测到头显",
+      "empty.hmd.a": "确认头显已开机",
+      "empty.hmd.b": "确认头显已在 SteamVR 中连接",
+      "empty.all.title": "没有检测到设备",
+      "empty.all.a": "确认追踪器 / 手柄 / 头显已开机",
+      "empty.all.b": "确认设备已在 SteamVR 中配对",
+      "empty.baseNote": "基站通过蓝牙直接扫描，无需 SteamVR 枚举。",
+      "empty.autoRescan": "稍候会自动重新扫描，或点右上角「刷新」",
+      "empty.connectedButEmpty": "设备已连接但当前筛选下为空，也可能是设备还没连上 SteamVR。",
+      "empty.refreshAfter": "SteamVR 中能看到设备后再点刷新",
+      "empty.notReady": "SteamVR 未就绪",
+      "empty.startVr": "启动 SteamVR 后点击「刷新」重新连接。",
+      "allp.waking": "唤醒中…",
+      "allp.sleeping": "休眠中…",
+      "allp.wokeDone": "已唤醒 {n} 台",
+      "allp.sleptDone": "已休眠 {n} 台",
+      "allp.wakeFailed": "唤醒失败",
+      "allp.sleepFailed": "休眠失败",
+      "sheet.title": "设置",
+      "sec.base": "基站",
+      "sec.read": "读取与外观",
+      "sec.now": "当前状态",
+      "sec.note": "说明",
+      "sec.lang": "语言",
+      "row.headless": "免头显模式",
+      "row.headlessDesc": "没有头显也能拉起 SteamVR 读取电量",
+      "row.follow": "随 SteamVR 自动开关",
+      "row.followDesc": "SteamVR 启动时自动弹出窗口，关闭时自动收走",
+      "row.baseOnApp": "基站随软件开启关闭",
+      "row.baseOnAppDesc": "打开软件时唤醒全部基站，关闭软件时休眠全部基站",
+      "row.baseFollow": "基站随 SteamVR 联动",
+      "row.baseFollowDesc": "SteamVR 启动时唤醒基站，关闭时休眠基站",
+      "row.rate": "电池读取频率",
+      "row.rateDesc": "多久向 SteamVR 读一次电量",
+      "rate.pause": "暂停",
+      "row.theme": "主题色调",
+      "row.themeDesc": "浅色、深色，或跟随系统",
+      "theme.light": "浅色",
+      "theme.dark": "深色",
+      "theme.auto": "自动",
+      "st.hmd": "头显",
+      "st.daemon": "后台守候",
+      "val.unavailable": "不可用",
+      "val.running": "运行中",
+      "val.notRunning": "未运行",
+      "val.hmdIn": "已接入",
+      "val.hmdNull": "未接入 · 空头显",
+      "val.hmdOut": "未接入",
+      "val.daemonAuto": "守候中 · 开机自启",
+      "val.daemonOn": "守候中",
+      "val.daemonOff": "已关闭",
+      "note.source": "数据来源：SteamVR 运行时（OpenVR · Prop_DeviceBatteryPercentage）",
+      "tip.default": "四项设置都会被记住，下次打开窗口继续生效。免头显只在没有接真实头显时启用，接上头显后会自动让开。",
+      "tip.busy": "正在以空头显方式启动 SteamVR，约十几秒后设备才会枚举出来…",
+      "tip.noRuntime": "没有检测到 SteamVR 运行时，装好 SteamVR 之后这两个开关才有意义。"
+    },
+    en: {
+      "status.connecting": "Connecting…",
+      "btn.refresh": "Refresh",
+      "btn.refreshTitle": "Refresh now (R)",
+      "btn.settings": "Settings",
+      "btn.closeSettings": "Close settings",
+      "filter.label": "Show",
+      "filter.tracker": "Trackers",
+      "filter.controller": "Controllers",
+      "filter.base": "Base stations",
+      "filter.hmd": "Headsets",
+      "filter.all": "All",
+      "all.wake": "Wake all",
+      "all.wakeTitle": "Wake all base stations",
+      "all.sleep": "Sleep all",
+      "all.sleepTitle": "Put all base stations to sleep",
+      "pwr.wake": "Wake",
+      "pwr.sleep": "Sleep",
+      "stat.connected": "Connected",
+      "stat.category": "By type",
+      "stat.min": "Lowest",
+      "stat.low": "Low battery",
+      "unit.devices": { one: "device", other: "devices" },
+      "unit.pcs": { one: "unit", other: "units" },
+      "cat.tracker": { one: "Tracker", other: "Trackers" },
+      "cat.controller": { one: "Controller", other: "Controllers" },
+      "cat.base": { one: "Base station", other: "Base stations" },
+      "cat.hmd": { one: "Headset", other: "Headsets" },
+      "cat.device": "Device",
+      "dev.running": "Running",
+      "dev.sleeping": "Sleeping",
+      "dev.unknown": "Unknown",
+      "dev.noBattery": "No battery reporting",
+      "dev.batteryUnknown": "Battery unknown",
+      "dev.charging": "Charging",
+      "dev.low": "Battery low",
+      "dev.mid": "Battery OK",
+      "dev.good": "Good",
+      "card.moving": "Moving",
+      "card.unknownDevice": "Unknown device",
+      "card.noSerial": "No serial",
+      "card.working": "Active",
+      "card.standby": "Standby",
+      "card.remain": "{n}% left",
+      "card.bt": " · BLE",
+      "ps.scan": "Not scanned",
+      "ps.switching": "Switching…",
+      "ps.failed": "Connection failed",
+      "ps.on": "On",
+      "ps.off": "Off",
+      "pill.notInstalled": "SteamVR not installed",
+      "pill.disconnected": "SteamVR not connected",
+      "pill.connected": { one: "Connected · {n} device", other: "Connected · {n} devices" },
+      "pill.mock": " (demo)",
+      "ban.noVr": "Cannot reach SteamVR",
+      "ban.installHint": "SteamVR runtime not found. Please install SteamVR first.",
+      "ban.startHint": "Start SteamVR and make sure the trackers are powered on and paired (dongle plugged in).",
+      "ban.bleFound": { one: "{n} base station found via Bluetooth", other: "{n} base stations found via Bluetooth" },
+      "ban.bleCan": ", you can wake or sleep them without SteamVR.",
+      "ban.bleNeed": "Trackers, controllers and headsets still need SteamVR for battery data.",
+      "ban.lowTitle": { one: "{n} device below {pct}%", other: "{n} devices below {pct}%" },
+      "ban.lowTail": ". Charge them soon.",
+      "ban.lowColon": ": ",
+      "ban.lowItem": "{model} #{idx} ({pct}%)",
+      "list.sep": ", ",
+      "stamp.updated": "Updated {time}",
+      "foot.mock": "Demo data mode (--mock)",
+      "foot.low": "Turns red below {n}%",
+      "err.localService": "Cannot reach the local service",
+      "err.connecting": "Connecting…",
+      "empty.tracker.title": "No trackers found",
+      "empty.tracker.a": "Make sure the tracker is powered on (LED steady)",
+      "empty.tracker.b": "Make sure the dongle is plugged in and paired in SteamVR",
+      "empty.controller.title": "No controllers found",
+      "empty.controller.a": "Make sure the controller is powered on",
+      "empty.controller.b": "Make sure the controller is paired in SteamVR",
+      "empty.base.title": "No base stations found",
+      "empty.base.a": "Make sure the base station is powered",
+      "empty.base.b": "Make sure Bluetooth is on and the base station is in range",
+      "empty.hmd.title": "No headset found",
+      "empty.hmd.a": "Make sure the headset is powered on",
+      "empty.hmd.b": "Make sure the headset is connected in SteamVR",
+      "empty.all.title": "No devices found",
+      "empty.all.a": "Make sure trackers, controllers and headsets are powered on",
+      "empty.all.b": "Make sure the devices are paired in SteamVR",
+      "empty.baseNote": "Base stations are scanned directly over Bluetooth, no SteamVR needed.",
+      "empty.autoRescan": "Rescanning automatically, or click Refresh at the top right",
+      "empty.connectedButEmpty": "Devices are connected but nothing matches this filter, or they haven't linked to SteamVR yet.",
+      "empty.refreshAfter": "Click Refresh once the device shows up in SteamVR",
+      "empty.notReady": "SteamVR is not ready",
+      "empty.startVr": "Start SteamVR, then click Refresh to reconnect.",
+      "allp.waking": "Waking…",
+      "allp.sleeping": "Sleeping…",
+      "allp.wokeDone": "Woke {n}",
+      "allp.sleptDone": "Slept {n}",
+      "allp.wakeFailed": "Wake failed",
+      "allp.sleepFailed": "Sleep failed",
+      "sheet.title": "Settings",
+      "sec.base": "Base stations",
+      "sec.read": "Reading & appearance",
+      "sec.now": "Current status",
+      "sec.note": "Notes",
+      "sec.lang": "Language",
+      "row.headless": "Headset-less mode",
+      "row.headlessDesc": "Start SteamVR without a headset to read battery levels",
+      "row.follow": "Show with SteamVR",
+      "row.followDesc": "Open this window when SteamVR starts, close it when SteamVR stops",
+      "row.baseOnApp": "Bases follow this app",
+      "row.baseOnAppDesc": "Wake all bases when the app opens, sleep them when it closes",
+      "row.baseFollow": "Bases follow SteamVR",
+      "row.baseFollowDesc": "Wake bases when SteamVR starts, sleep them when it stops",
+      "row.rate": "Battery refresh rate",
+      "row.rateDesc": "How often to read battery from SteamVR",
+      "rate.pause": "Paused",
+      "row.theme": "Theme",
+      "row.themeDesc": "Light, dark, or follow the system",
+      "theme.light": "Light",
+      "theme.dark": "Dark",
+      "theme.auto": "Auto",
+      "st.hmd": "Headset",
+      "st.daemon": "Background",
+      "val.unavailable": "Unavailable",
+      "val.running": "Running",
+      "val.notRunning": "Not running",
+      "val.hmdIn": "Connected",
+      "val.hmdNull": "Not connected · null HMD",
+      "val.hmdOut": "Not connected",
+      "val.daemonAuto": "Active · autostart",
+      "val.daemonOn": "Active",
+      "val.daemonOff": "Off",
+      "note.source": "Source: SteamVR runtime (OpenVR · Prop_DeviceBatteryPercentage)",
+      "tip.default": "All settings are remembered for next time. Headset-less mode only applies when no real headset is connected, and steps aside once one is.",
+      "tip.busy": "Starting SteamVR with a null headset. Devices appear in about 10-20 seconds…",
+      "tip.noRuntime": "SteamVR runtime not found. These switches only matter once SteamVR is installed."
+    },
+    ja: {
+      "status.connecting": "接続中…",
+      "btn.refresh": "更新",
+      "btn.refreshTitle": "今すぐ更新 (R)",
+      "btn.settings": "設定",
+      "btn.closeSettings": "設定を閉じる",
+      "filter.label": "表示",
+      "filter.tracker": "トラッカー",
+      "filter.controller": "コントローラー",
+      "filter.base": "ベースステーション",
+      "filter.hmd": "ヘッドセット",
+      "filter.all": "すべて",
+      "all.wake": "一括起動",
+      "all.wakeTitle": "すべてのベースステーションを起動",
+      "all.sleep": "一括スリープ",
+      "all.sleepTitle": "すべてのベースステーションをスリープ",
+      "pwr.wake": "起動",
+      "pwr.sleep": "スリープ",
+      "stat.connected": "接続デバイス",
+      "stat.category": "デバイス種別",
+      "stat.min": "最低残量",
+      "stat.low": "残量低下",
+      "unit.devices": "台",
+      "unit.pcs": "個",
+      "cat.tracker": "トラッカー",
+      "cat.controller": "コントローラー",
+      "cat.base": "ベースステーション",
+      "cat.hmd": "ヘッドセット",
+      "cat.device": "デバイス",
+      "dev.running": "稼働中",
+      "dev.sleeping": "スリープ中",
+      "dev.unknown": "状態不明",
+      "dev.noBattery": "残量非対応",
+      "dev.batteryUnknown": "残量不明",
+      "dev.charging": "充電中",
+      "dev.low": "残量少",
+      "dev.mid": "残量ふつう",
+      "dev.good": "良好",
+      "card.moving": "動作中",
+      "card.unknownDevice": "不明なデバイス",
+      "card.noSerial": "シリアルなし",
+      "card.working": "稼働中",
+      "card.standby": "待機",
+      "card.remain": "残り {n}%",
+      "card.bt": " · Bluetooth",
+      "ps.scan": "未スキャン",
+      "ps.switching": "切り替え中…",
+      "ps.failed": "接続失敗",
+      "ps.on": "稼働中",
+      "ps.off": "スリープ中",
+      "pill.notInstalled": "SteamVR 未インストール",
+      "pill.disconnected": "SteamVR 未接続",
+      "pill.connected": "接続中 · {n} 台",
+      "pill.mock": "（デモ）",
+      "ban.noVr": "SteamVR に接続できません",
+      "ban.installHint": "SteamVR ランタイムが見つかりません。先に SteamVR をインストールしてください。",
+      "ban.startHint": "SteamVR を起動し、トラッカーの電源が入っていてペアリング済みか（ドングル接続）確認してください。",
+      "ban.bleFound": "Bluetooth でベースステーションを {n} 台検出",
+      "ban.bleCan": "。SteamVR なしで起動・スリープできます。",
+      "ban.bleNeed": "トラッカー / コントローラー / ヘッドセットの残量は SteamVR が必要です。",
+      "ban.lowTitle": "{n} 台の残量が {pct}% 未満",
+      "ban.lowTail": "。早めに充電してください。",
+      "ban.lowColon": "：",
+      "ban.lowItem": "{model} #{idx}（{pct}%）",
+      "list.sep": "、",
+      "stamp.updated": "{time} 更新",
+      "foot.mock": "デモデータモード（--mock）",
+      "foot.low": "{n}% 未満は赤く表示",
+      "err.localService": "ローカルサービスに接続できません",
+      "err.connecting": "接続中…",
+      "empty.tracker.title": "トラッカーが見つかりません",
+      "empty.tracker.a": "トラッカーの電源が入っているか確認（LED 点灯）",
+      "empty.tracker.b": "ドングルが接続され、SteamVR でペアリング済みか確認",
+      "empty.controller.title": "コントローラーが見つかりません",
+      "empty.controller.a": "コントローラーの電源が入っているか確認",
+      "empty.controller.b": "SteamVR でペアリング済みか確認",
+      "empty.base.title": "ベースステーションが見つかりません",
+      "empty.base.a": "ベースステーションに給電されているか確認",
+      "empty.base.b": "PC の Bluetooth がオンで、範囲内にあるか確認",
+      "empty.hmd.title": "ヘッドセットが見つかりません",
+      "empty.hmd.a": "ヘッドセットの電源が入っているか確認",
+      "empty.hmd.b": "SteamVR で接続済みか確認",
+      "empty.all.title": "デバイスが見つかりません",
+      "empty.all.a": "トラッカー / コントローラー / ヘッドセットの電源を確認",
+      "empty.all.b": "SteamVR でペアリング済みか確認",
+      "empty.baseNote": "ベースステーションは Bluetooth で直接スキャンします。SteamVR は不要です。",
+      "empty.autoRescan": "自動で再スキャンします。右上の「更新」でも再試行できます",
+      "empty.connectedButEmpty": "デバイスは接続されていますが、この絞り込みでは該当なしです。SteamVR 未接続の可能性もあります。",
+      "empty.refreshAfter": "SteamVR に表示されてから更新を押してください",
+      "empty.notReady": "SteamVR の準備ができていません",
+      "empty.startVr": "SteamVR を起動してから「更新」を押してください。",
+      "allp.waking": "起動中…",
+      "allp.sleeping": "スリープ中…",
+      "allp.wokeDone": "{n} 台を起動しました",
+      "allp.sleptDone": "{n} 台をスリープしました",
+      "allp.wakeFailed": "起動に失敗",
+      "allp.sleepFailed": "スリープに失敗",
+      "sheet.title": "設定",
+      "sec.base": "ベースステーション",
+      "sec.read": "読み取りと外観",
+      "sec.now": "現在の状態",
+      "sec.note": "補足",
+      "sec.lang": "言語",
+      "row.headless": "ヘッドセットなしモード",
+      "row.headlessDesc": "ヘッドセットなしで SteamVR を起動して残量を読み取る",
+      "row.follow": "SteamVR と連動して開閉",
+      "row.followDesc": "SteamVR 起動時にウィンドウを開き、終了時に閉じる",
+      "row.baseOnApp": "アプリに合わせてベースを起動・停止",
+      "row.baseOnAppDesc": "アプリ起動時に全ベースを起動し、終了時にスリープ",
+      "row.baseFollow": "ベースを SteamVR と連動",
+      "row.baseFollowDesc": "SteamVR 起動時にベースを起動し、終了時にスリープ",
+      "row.rate": "残量の読み取り頻度",
+      "row.rateDesc": "SteamVR から残量を読み取る間隔",
+      "rate.pause": "一時停止",
+      "row.theme": "テーマ",
+      "row.themeDesc": "ライト、ダーク、またはシステムに従う",
+      "theme.light": "ライト",
+      "theme.dark": "ダーク",
+      "theme.auto": "自動",
+      "st.hmd": "ヘッドセット",
+      "st.daemon": "バックグラウンド",
+      "val.unavailable": "利用不可",
+      "val.running": "稼働中",
+      "val.notRunning": "停止中",
+      "val.hmdIn": "接続済み",
+      "val.hmdNull": "未接続 · 空のヘッドセット",
+      "val.hmdOut": "未接続",
+      "val.daemonAuto": "待機中 · 自動起動",
+      "val.daemonOn": "待機中",
+      "val.daemonOff": "オフ",
+      "note.source": "データ元：SteamVR ランタイム（OpenVR · Prop_DeviceBatteryPercentage）",
+      "tip.default": "設定はすべて記憶され、次回も有効です。ヘッドセットなしモードは実機のヘッドセット未接続時のみ有効で、接続すると自動的に解除されます。",
+      "tip.busy": "空のヘッドセットで SteamVR を起動しています。デバイスの認識まで十数秒かかります…",
+      "tip.noRuntime": "SteamVR ランタイムが見つかりません。SteamVR をインストールすると有効になります。"
+    },
+    ko: {
+      "status.connecting": "연결 중…",
+      "btn.refresh": "새로고침",
+      "btn.refreshTitle": "지금 새로고침 (R)",
+      "btn.settings": "설정",
+      "btn.closeSettings": "설정 닫기",
+      "filter.label": "표시",
+      "filter.tracker": "트래커",
+      "filter.controller": "컨트롤러",
+      "filter.base": "베이스 스테이션",
+      "filter.hmd": "헤드셋",
+      "filter.all": "전체",
+      "all.wake": "모두 켜기",
+      "all.wakeTitle": "모든 베이스 스테이션 켜기",
+      "all.sleep": "모두 절전",
+      "all.sleepTitle": "모든 베이스 스테이션 절전",
+      "pwr.wake": "켜기",
+      "pwr.sleep": "절전",
+      "stat.connected": "연결된 기기",
+      "stat.category": "기기 종류",
+      "stat.min": "최저 배터리",
+      "stat.low": "배터리 부족",
+      "unit.devices": "대",
+      "unit.pcs": "개",
+      "cat.tracker": "트래커",
+      "cat.controller": "컨트롤러",
+      "cat.base": "베이스 스테이션",
+      "cat.hmd": "헤드셋",
+      "cat.device": "기기",
+      "dev.running": "작동 중",
+      "dev.sleeping": "절전 중",
+      "dev.unknown": "상태 알 수 없음",
+      "dev.noBattery": "배터리 미지원",
+      "dev.batteryUnknown": "배터리 알 수 없음",
+      "dev.charging": "충전 중",
+      "dev.low": "배터리 부족",
+      "dev.mid": "배터리 보통",
+      "dev.good": "양호",
+      "card.moving": "움직이는 중",
+      "card.unknownDevice": "알 수 없는 기기",
+      "card.noSerial": "시리얼 없음",
+      "card.working": "작동 중",
+      "card.standby": "대기",
+      "card.remain": "{n}% 남음",
+      "card.bt": " · 블루투스",
+      "ps.scan": "스캔 대기",
+      "ps.switching": "전환 중…",
+      "ps.failed": "연결 실패",
+      "ps.on": "켜짐",
+      "ps.off": "꺼짐",
+      "pill.notInstalled": "SteamVR 미설치",
+      "pill.disconnected": "SteamVR 연결 안 됨",
+      "pill.connected": "연결됨 · 기기 {n}대",
+      "pill.mock": " (데모)",
+      "ban.noVr": "SteamVR에 연결할 수 없습니다",
+      "ban.installHint": "SteamVR 런타임을 찾을 수 없습니다. 먼저 SteamVR을 설치하세요.",
+      "ban.startHint": "SteamVR을 실행하고 트래커 전원이 켜져 있으며 페어링되었는지(동글 연결) 확인하세요.",
+      "ban.bleFound": "블루투스로 베이스 스테이션 {n}대 발견",
+      "ban.bleCan": ", SteamVR 없이 켜고 끌 수 있습니다.",
+      "ban.bleNeed": "트래커 / 컨트롤러 / 헤드셋 배터리는 SteamVR이 필요합니다.",
+      "ban.lowTitle": "{n}대 배터리가 {pct}% 미만",
+      "ban.lowTail": ". 곧 충전하세요.",
+      "ban.lowColon": ": ",
+      "ban.lowItem": "{model} #{idx} ({pct}%)",
+      "list.sep": ", ",
+      "stamp.updated": "{time} 업데이트",
+      "foot.mock": "데모 데이터 모드(--mock)",
+      "foot.low": "{n}% 미만은 빨간색으로 표시",
+      "err.localService": "로컬 서비스에 연결할 수 없습니다",
+      "err.connecting": "연결 중…",
+      "empty.tracker.title": "트래커를 찾을 수 없습니다",
+      "empty.tracker.a": "트래커 전원이 켜져 있는지 확인(LED 점등)",
+      "empty.tracker.b": "동글이 연결되어 SteamVR에서 페어링되었는지 확인",
+      "empty.controller.title": "컨트롤러를 찾을 수 없습니다",
+      "empty.controller.a": "컨트롤러 전원이 켜져 있는지 확인",
+      "empty.controller.b": "SteamVR에서 페어링되었는지 확인",
+      "empty.base.title": "베이스 스테이션을 찾을 수 없습니다",
+      "empty.base.a": "베이스 스테이션에 전원이 들어오는지 확인",
+      "empty.base.b": "PC 블루투스가 켜져 있고 범위 내에 있는지 확인",
+      "empty.hmd.title": "헤드셋을 찾을 수 없습니다",
+      "empty.hmd.a": "헤드셋 전원이 켜져 있는지 확인",
+      "empty.hmd.b": "SteamVR에서 연결되었는지 확인",
+      "empty.all.title": "기기를 찾을 수 없습니다",
+      "empty.all.a": "트래커 / 컨트롤러 / 헤드셋 전원을 확인",
+      "empty.all.b": "SteamVR에서 페어링되었는지 확인",
+      "empty.baseNote": "베이스 스테이션은 블루투스로 직접 스캔하며 SteamVR이 필요 없습니다.",
+      "empty.autoRescan": "곧 자동으로 다시 스캔합니다. 오른쪽 위 '새로고침'을 눌러도 됩니다",
+      "empty.connectedButEmpty": "기기는 연결되었지만 이 필터에 해당하는 항목이 없습니다. 아직 SteamVR에 연결되지 않았을 수 있습니다.",
+      "empty.refreshAfter": "SteamVR에 기기가 보이면 새로고침을 누르세요",
+      "empty.notReady": "SteamVR 준비 안 됨",
+      "empty.startVr": "SteamVR을 실행한 뒤 '새로고침'을 누르세요.",
+      "allp.waking": "켜는 중…",
+      "allp.sleeping": "절전 중…",
+      "allp.wokeDone": "{n}대 켜기 완료",
+      "allp.sleptDone": "{n}대 절전 완료",
+      "allp.wakeFailed": "켜기 실패",
+      "allp.sleepFailed": "절전 실패",
+      "sheet.title": "설정",
+      "sec.base": "베이스 스테이션",
+      "sec.read": "읽기 및 화면",
+      "sec.now": "현재 상태",
+      "sec.note": "설명",
+      "sec.lang": "언어",
+      "row.headless": "헤드셋 없이 모드",
+      "row.headlessDesc": "헤드셋 없이 SteamVR을 실행해 배터리 읽기",
+      "row.follow": "SteamVR에 맞춰 자동 표시",
+      "row.followDesc": "SteamVR 시작 시 창을 열고 종료 시 닫기",
+      "row.baseOnApp": "앱에 맞춰 베이스 켜기·끄기",
+      "row.baseOnAppDesc": "앱 실행 시 모든 베이스를 켜고 종료 시 절전",
+      "row.baseFollow": "베이스를 SteamVR과 연동",
+      "row.baseFollowDesc": "SteamVR 시작 시 베이스를 켜고 종료 시 절전",
+      "row.rate": "배터리 읽기 주기",
+      "row.rateDesc": "SteamVR에서 배터리를 읽는 간격",
+      "rate.pause": "일시정지",
+      "row.theme": "테마",
+      "row.themeDesc": "라이트, 다크 또는 시스템 설정",
+      "theme.light": "라이트",
+      "theme.dark": "다크",
+      "theme.auto": "자동",
+      "st.hmd": "헤드셋",
+      "st.daemon": "백그라운드",
+      "val.unavailable": "사용 불가",
+      "val.running": "실행 중",
+      "val.notRunning": "실행 안 됨",
+      "val.hmdIn": "연결됨",
+      "val.hmdNull": "미연결 · 빈 헤드셋",
+      "val.hmdOut": "미연결",
+      "val.daemonAuto": "대기 중 · 자동 시작",
+      "val.daemonOn": "대기 중",
+      "val.daemonOff": "꺼짐",
+      "note.source": "데이터 출처: SteamVR 런타임(OpenVR · Prop_DeviceBatteryPercentage)",
+      "tip.default": "모든 설정은 기억되어 다음에 열 때도 적용됩니다. 헤드셋 없이 모드는 실제 헤드셋이 없을 때만 적용되며, 연결되면 자동으로 해제됩니다.",
+      "tip.busy": "빈 헤드셋으로 SteamVR을 시작하는 중입니다. 기기 인식까지 10여 초 걸립니다…",
+      "tip.noRuntime": "SteamVR 런타임을 찾을 수 없습니다. SteamVR을 설치해야 이 스위치가 의미가 있습니다."
+    }
+  };
+
+  var LANG_KEY = "tb_lang";
+  var lang = "zh";
+
+  function readLangCookie() {
+    try {
+      var m = document.cookie.match(new RegExp("(?:^|; )" + LANG_KEY + "=([a-z]{2})"));
+      return m ? m[1] : "";
+    } catch (e) { return ""; }
+  }
+
+  function t(key, vars) {
+    var pack = I18N[lang] || I18N.zh;
+    var v = pack[key];
+    if (v === undefined) v = I18N.zh[key];
+    if (v === undefined) return key;
+    if (v && typeof v === "object") {
+      v = (vars && vars.n === 1) ? v.one : v.other;
+    }
+    if (typeof v !== "string") return String(v);
+    return v.replace(/\{(\w+)\}/g, function (whole, name) {
+      return (vars && vars[name] !== undefined) ? String(vars[name]) : whole;
+    });
+  }
+
+  /* 把带 data-i18n / data-i18n-title 的静态节点刷成当前语言 */
+  function applyStatic() {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-i18n]"), function (el) {
+      var txt = t(el.dataset.i18n);
+      if (el.textContent !== txt) el.textContent = txt;
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-i18n-title]"), function (el) {
+      var txt = t(el.dataset.i18nTitle);
+      if (el.title !== txt) el.title = txt;
+      if (el.hasAttribute("aria-label")) el.setAttribute("aria-label", txt);
+    });
+    var seg = document.getElementById("langSeg");
+    if (seg) {
+      Array.prototype.forEach.call(seg.querySelectorAll("button"), function (b) {
+        b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
+      });
+    }
+    document.documentElement.setAttribute("lang",
+      lang === "zh" ? "zh-CN" : (lang === "ja" ? "ja" : (lang === "ko" ? "ko" : "en")));
+  }
+
+  /* 首屏优先用 cookie 里的语言（cookie 按 host 存，端口变了也还在），
+     随后 loadSettings 会用服务端 settings.json 的值校正 */
+  lang = readLangCookie() || "zh";
+  if (!I18N[lang]) lang = "zh";
+  // ?lang=en 临时强制某语言（调试/分享用），用户手动点选后失效
+  var forcedLang = false;
+  (function () {
+    var m = (location.search || "").match(/[?&]lang=([a-z]{2})/);
+    if (m && I18N[m[1]]) { lang = m[1]; forcedLang = true; }
+  })();
+
+  /* 切换语言：刷新静态文案 + 重建依赖语言的动态节点 */
+  function setLang(code, silent) {
+    if (!I18N[code]) code = "zh";
+    if (code === lang && silent) return;
+    lang = code;
+    forcedLang = false;   // 用户手动选了，就不再让 ?lang= 压着
+    try { document.cookie = LANG_KEY + "=" + code + ";path=/;max-age=31536000"; } catch (e) {}
+    applyStatic();
+
+    // 统计卡骨架、卡片骨架里的文案建好就不再变，整体重建一次
+    statNodes = null;
+    if (typeof cardMap !== "undefined" && cardMap) {
+      cardMap.forEach(function (n) {
+        if (n.el && n.el.parentNode) n.el.parentNode.removeChild(n.el);
+      });
+      cardMap.clear();
+    }
+    var g = document.getElementById("grid");
+    if (g) g.innerHTML = "";
+    if (lastData) {
+      render(lastData);
+    } else {
+      var stamp = document.getElementById("stamp");
+      if (stamp) stamp.textContent = "--:--:--";
+    }
+    // 一键唤醒/休眠点过之后 innerHTML 被换成纯文本，这里补回当前语言
+    ["wakeAll", "sleepAll"].forEach(function (id) {
+      var b = document.getElementById(id);
+      if (!b || b.classList.contains("busy")) return;
+      if (b.dataset.powerMode && typeof WAKE_SVG === "string") {
+        b.innerHTML = (b.dataset.powerMode === "wake" ? WAKE_SVG : SLEEP_SVG) +
+          t(b.dataset.powerMode === "wake" ? "all.wake" : "all.sleep");
+      }
+    });
+    if (!silent) act("lang-" + code);
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("#langSeg button"), function (b) {
+    b.addEventListener("click", function () { setLang(b.dataset.lang); });
+  });
 
   var LOW = 20;
   var RING_R = 39, RING_C = 2 * Math.PI * RING_R;
@@ -718,18 +1388,20 @@
     var html = "";
     var sv = data.steamvr || {};
     if (!data.ok) {
-      var err = sv.error || "无法连接 SteamVR";
+      // 后端错误文案是中文，界面统一用本地化标题，原文留在 title 里方便排查
+      var err = t("ban.noVr");
       var steps = sv.runtime_installed === false
-        ? "未检测到 SteamVR 运行时，请先安装 SteamVR。"
-        : "请先启动 SteamVR，并确认追踪器已开机、已配对（dongle 已插好）。";
+        ? t("ban.installHint")
+        : t("ban.startHint");
       // 蓝牙已扫到基站时，基站无需 SteamVR 也能控制，只提示追踪器/手柄仍需 SteamVR
       if (bleDevices.length) {
         html += '<div class="note info">' + icon('<circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/>') +
-          '<div><b>蓝牙已发现 ' + bleDevices.length + ' 台基站</b>，可直接唤醒/休眠（无需 SteamVR）。' +
-          '<br>追踪器 / 手柄 / 头显的电量仍需 SteamVR 上报。</div></div>';
+          '<div><b>' + esc(t("ban.bleFound", { n: bleDevices.length })) + '</b>' +
+          esc(t("ban.bleCan")) +
+          '<br>' + esc(t("ban.bleNeed")) + '</div></div>';
       } else {
         html += '<div class="note alert">' + icon('<path d="M12 3l9 16H3L12 3z"/><path d="M12 9v5m0 3h.01"/>') +
-          '<div><b>' + esc(err) + '</b><br>' + esc(steps) + '</div></div>';
+          '<div title="' + esc(sv.error || "") + '"><b>' + esc(err) + '</b><br>' + esc(steps) + '</div></div>';
       }
     }
     var list = visibleDevices(data);
@@ -738,10 +1410,11 @@
       var lows = list.filter(function (d) {
         return d.battery_pct !== null && d.battery_pct !== undefined && d.battery_pct < LOW;
       }).map(function (d) {
-        return (d.model || "追踪器") + " #" + d.index + "（" + d.battery_pct + "%）";
+        return t("ban.lowItem", { model: d.model || t("cat.tracker"), idx: d.index, pct: d.battery_pct });
       });
       html += '<div class="note warn">' + icon('<path d="M12 3l9 16H3L12 3z"/><path d="M12 9v5m0 3h.01"/>') +
-        '<div><b>' + s.low + ' 台设备电量低于 ' + LOW + '%</b>：' + esc(lows.join("、")) + '，建议尽快充电。</div></div>';
+        '<div><b>' + esc(t("ban.lowTitle", { n: s.low, pct: LOW })) + '</b>' +
+        esc(t("ban.lowColon") + lows.join(t("list.sep")) + t("ban.lowTail")) + '</div></div>';
     }
     banner.innerHTML = html;
   }
@@ -766,33 +1439,37 @@
   /* 顶部统计卡永远描述「全场设备」：台数、最低电量、低电量不受筛选影响，
      只有第二张卡的标题 / 数字跟着筛选走（看手柄时数手柄，看基站时数基站） */
   var CAT_META = {
-    tracker:    { k: "追踪器", u: "个", pick: "trackers" },
-    controller: { k: "手柄",   u: "个", pick: "controllers" },
-    base:       { k: "基站",   u: "个", pick: "bases" },
-    hmd:        { k: "头显",   u: "个", pick: "headsets" },
-    all:        { k: "追踪器", u: "个", pick: "trackers" }
+    tracker:    { k: "cat.tracker",    u: "unit.pcs", pick: "trackers" },
+    controller: { k: "cat.controller", u: "unit.pcs", pick: "controllers" },
+    base:       { k: "cat.base",       u: "unit.pcs", pick: "bases" },
+    hmd:        { k: "cat.hmd",        u: "unit.pcs", pick: "headsets" },
+    all:        { k: "cat.tracker",    u: "unit.pcs", pick: "trackers" }
   };
 
   function renderStats(all) {
     var s = computeStats(all);
     var meta = CAT_META[filter] || CAT_META.tracker;
     var split = filter === "all";      // 「全部」时第二张卡拆成四项
+    var picked = s[meta.pick];
     var cards = [
-      { k: "已连接设备", v: String(s.count), u: "台", cls: "" },
-      { k: split ? "设备分类" : meta.k,
-        v: String(s[meta.pick]), u: meta.u, cls: "", split: split,
+      { k: t("stat.connected"), v: String(s.count), u: t("unit.devices", { n: s.count }), cls: "" },
+      { k: split ? t("stat.category") : t(meta.k, { n: picked }),
+        v: String(picked), u: t(meta.u, { n: picked }), cls: "", split: split,
         nums: [String(s.trackers), String(s.controllers), String(s.bases), String(s.headsets)] },
-      { k: "最低电量", v: s.min === null ? "--" : String(s.min),
+      { k: t("stat.min"), v: s.min === null ? "--" : String(s.min),
         u: s.min === null ? "" : "%", cls: (s.min !== null && s.min < LOW) ? " bad" : "" },
-      { k: "低电量", v: String(s.low), u: "台", cls: s.low > 0 ? " bad" : " good" }
+      { k: t("stat.low"), v: String(s.low), u: t("unit.devices", { n: s.low }), cls: s.low > 0 ? " bad" : " good" }
     ];
     if (!statNodes) {
-      var BD = [["追踪器"], ["手柄"], ["基站"], ["头显"]];
+      var BD = [
+        t("cat.tracker", { n: 2 }), t("cat.controller", { n: 2 }),
+        t("cat.base", { n: 2 }), t("cat.hmd", { n: 2 })
+      ];
       statsEl.innerHTML = cards.map(function (c, i) {
         return '<div class="stat"><div class="k"></div>' +
           '<div class="v"><span class="num"></span><small></small></div>' +
           (i === 1 ? '<div class="bd">' + BD.map(function (b) {
-            return '<span class="bi"><b></b><i>' + b[0] + '</i></span>';
+            return '<span class="bi"><b></b><i>' + esc(b) + '</i></span>';
           }).join("") + '</div>' : '') +
           '</div>';
       }).join("");
@@ -830,17 +1507,17 @@
     if (d.is_base) {
       // 基站顶部状态与电源控制区的状态保持一致：用真实电源状态（d.active），
       // 而不是硬编码的“已通电”。active 为 null/undefined 时显示“状态未知”。
-      if (d.active === true) return "运行中";
-      if (d.active === false) return "休眠中";
-      return "状态未知";
+      if (d.active === true) return t("dev.running");
+      if (d.active === false) return t("dev.sleeping");
+      return t("dev.unknown");
     }
     if (d.battery_pct === null || d.battery_pct === undefined) {
-      return d.provides_battery === false ? "该设备不上报电量" : "电量未知";
+      return d.provides_battery === false ? t("dev.noBattery") : t("dev.batteryUnknown");
     }
-    if (d.charging) return "充电中";
-    if (d.status === "low") return "电量偏低";
-    if (d.status === "mid") return "电量一般";
-    return "状态良好";
+    if (d.charging) return t("dev.charging");
+    if (d.status === "low") return t("dev.low");
+    if (d.status === "mid") return t("dev.mid");
+    return t("dev.good");
   }
 
   /* SteamVR 的 null 占位头显对电量没意义，一律隐藏（统计与列表都用这份） */
@@ -934,7 +1611,7 @@
     art.dataset.status = "unknown";
     art.innerHTML =
       '<div class="card-top"><span class="ident"><span class="idx"></span>' +
-        '<span class="motion">运动中</span></span>' +
+        '<span class="motion">' + esc(t("card.moving")) + '</span></span>' +
         '<span class="tag"></span></div>' +
       '<div class="gaugewrap">' +
         '<div class="gauge"><svg viewBox="0 0 100 100">' +
@@ -959,10 +1636,10 @@
         '<span class="powerctl">' +
           '<button class="pbtn wake" type="button">' +
             '<svg viewBox="0 0 24 24"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/></svg>' +
-            '唤醒</button>' +
+            esc(t("pwr.wake")) + '</button>' +
           '<button class="pbtn sleep" type="button">' +
             '<svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="2"/></svg>' +
-            '休眠</button>' +
+            esc(t("pwr.sleep")) + '</button>' +
         '</span>' +
       '</div>' +
       '<div class="foot"><span class="mfwrap"><span class="brandlogo"></span>' +
@@ -1021,22 +1698,25 @@
     // 基站蓝牙独立扫描到的追加「· 蓝牙」，版本号信息归厂商文字（底部 mf）显示，避免重复
     var tagText;
     if (isBase) {
-      tagText = "基站" + (d.ble_only ? " · 蓝牙" : "");
+      tagText = t("cat.base", { n: 1 }) + (d.ble_only ? t("card.bt") : "");
     } else {
-      tagText = d.class_label || "设备";
+      var clsKey = d.class_raw === 3 ? "cat.tracker"
+                 : d.class_raw === 2 ? "cat.controller"
+                 : d.class_raw === 1 ? "cat.hmd" : "";
+      tagText = clsKey ? t(clsKey, { n: 1 }) : (d.class_label || t("cat.device"));
     }
     setText(n.tag, tagText);
-    setText(n.h3, d.model || "未知设备");
-    setText(n.devname, d.model || "未知设备");
-    setText(n.serial, d.serial || "无序列号");
+    setText(n.h3, d.model || t("card.unknownDevice"));
+    setText(n.devname, d.model || t("card.unknownDevice"));
+    setText(n.serial, d.serial || t("card.noSerial"));
     var moving = !!d.moving;
     if (n.el.classList.contains("moving") !== moving) {
       n.el.classList.toggle("moving", moving);
     }
     setText(n.bt, statusText(d));
     setText(n.rm, isBase
-      ? (d.active === true ? "运作中" : (d.active === false ? "待机" : "状态未知"))
-      : (d.charging ? "充电中" : (hasPct ? "剩余 " + pct + "%" : "—")));
+      ? (d.active === true ? t("card.working") : (d.active === false ? t("card.standby") : t("dev.unknown")))
+      : (d.charging ? t("dev.charging") : (hasPct ? t("card.remain", { n: pct }) : "—")));
     var brand = brandOf(d);
     var brandClass = "brandlogo" + (brand ? " " + brand : "");
     if (n.brand.className !== brandClass) n.brand.className = brandClass;
@@ -1069,13 +1749,14 @@
     var sparkVis = isBase ? "none" : "block";
     if (n.spark.style.display !== sparkVis) n.spark.style.display = sparkVis;
 
-    if (recordPoint(d.serial || ("idx" + d.index), pct)) {
-      var arr = history.get(d.serial || ("idx" + d.index)) || [];
-      if (arr.length >= 2) {
-        var pts = sparkPoints(arr);
-        n.sparkLine.setAttribute("points", pts.join(" "));
-        n.sparkFill.setAttribute("points", "0,26 " + pts.join(" ") + " 100,26");
-      }
+    var hkey = d.serial || ("idx" + d.index);
+    var changed = recordPoint(hkey, pct);
+    var hist = history.get(hkey) || [];
+    // 新建卡片（points 还是空的）也用已有历史补一次曲线，切语言重建时不丢
+    if (hist.length >= 2 && (changed || !n.sparkLine.getAttribute("points"))) {
+      var pts = sparkPoints(hist);
+      n.sparkLine.setAttribute("points", pts.join(" "));
+      n.sparkFill.setAttribute("points", "0,26 " + pts.join(" ") + " 100,26");
     }
 
     // 基站：电源控制（绑定 BLE 扫描到的地址，更新开关状态）
@@ -1103,14 +1784,14 @@
     if (!address) {
       // 还没扫到这台基站的蓝牙：显示"未配对/未扫描"
       pstate.className = "pstate err";
-      setText(ptxt, "待扫描");
+      setText(ptxt, t("ps.scan"));
       pwake.disabled = psleep.disabled = true;
       return;
     }
 
     if (powerBusy.has(address)) {
       pstate.className = "pstate";
-      setText(ptxt, "切换中…");
+      setText(ptxt, t("ps.switching"));
       pwake.classList.add("busy"); psleep.classList.add("busy");
       pwake.disabled = psleep.disabled = true;
       return;
@@ -1121,20 +1802,20 @@
 
     if (lh && lh.err) {
       pstate.className = "pstate err";
-      setText(ptxt, "连接失败");
+      setText(ptxt, t("ps.failed"));
       return;
     }
 
     var on = lh ? lh.powered : null;
     if (on === null || on === undefined) {
       pstate.className = "pstate";
-      setText(ptxt, "状态未知");
+      setText(ptxt, t("dev.unknown"));
     } else if (on) {
       pstate.className = "pstate on";
-      setText(ptxt, "运行中");
+      setText(ptxt, t("ps.on"));
     } else {
       pstate.className = "pstate off";
-      setText(ptxt, "休眠中");
+      setText(ptxt, t("ps.off"));
     }
   }
 
@@ -1155,9 +1836,8 @@
           ble.push({
             index: 1000 + i,
             class_raw: 4,
-            class_label: "基站",
             ver: lh.version === 1 ? "1.0" : "2.0",
-            model: "基站 " + (lh.version === 1 ? "1.0" : "2.0"),
+            model: t("cat.base", { n: 1 }) + " " + (lh.version === 1 ? "1.0" : "2.0"),
             serial: lh.name || ("LHB-" + (lh.address || "").replace(/:/g, "")),
             manufacturer: "Valve",
             system: "lighthouse",
@@ -1254,29 +1934,26 @@
         empty.className = "empty";
         grid.appendChild(empty);
       }
-      var emptyText = {
-        tracker:    ["没有检测到追踪器", "确认追踪器已开机（指示灯常亮）", "确认 dongle 已插好并在 SteamVR 中配对"],
-        controller: ["没有检测到手柄", "确认手柄已开机", "确认手柄已在 SteamVR 中配对并握手"],
-        base:       ["没有检测到基站", "确认基站已接通电源", "确认电脑蓝牙已开启、基站处于蓝牙范围内"],
-        hmd:        ["没有检测到头显", "确认头显已开机", "确认头显已在 SteamVR 中连接"],
-        all:        ["没有检测到设备", "确认追踪器 / 手柄 / 头显已开机", "确认设备已在 SteamVR 中配对"]
-      }[filter] || ["没有检测到设备", "确认设备已开机", "确认设备已在 SteamVR 中配对"];
+      var f = ["tracker", "controller", "base", "hmd", "all"].indexOf(filter) >= 0 ? filter : "all";
+      var eTitle = esc(t("empty." + f + ".title"));
+      var eA = esc(t("empty." + f + ".a"));
+      var eB = esc(t("empty." + f + ".b"));
       var msg;
       if (filter === "base") {
         // 基站独立于 SteamVR：通过蓝牙直接扫描，不依赖 SteamVR 枚举
         msg = '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.6"><rect x="4" y="3" width="16" height="18" rx="4"/><circle cx="12" cy="10.5" r="2.6"/><path d="M9 17h6"/></svg>' +
-          '<h4>' + emptyText[0] + '</h4>' +
-          '<p>基站通过蓝牙直接扫描，无需 SteamVR 枚举。</p>' +
-          '<ol><li>' + emptyText[1] + '</li><li>' + emptyText[2] + '</li><li>稍候会自动重新扫描，或点右上角「刷新」</li></ol>';
+          '<h4>' + eTitle + '</h4>' +
+          '<p>' + esc(t("empty.baseNote")) + '</p>' +
+          '<ol><li>' + eA + '</li><li>' + eB + '</li><li>' + esc(t("empty.autoRescan")) + '</li></ol>';
       } else if (data.ok) {
         msg = '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.6"><rect x="4" y="3" width="16" height="18" rx="4"/><circle cx="12" cy="10.5" r="2.6"/><path d="M9 17h6"/></svg>' +
-          '<h4>' + emptyText[0] + '</h4>' +
-          '<p>设备已连接但当前筛选下为空，也可能是设备还没连上 SteamVR。</p>' +
-          '<ol><li>' + emptyText[1] + '</li><li>' + emptyText[2] + '</li><li>SteamVR 中能看到设备后再点刷新</li></ol>';
+          '<h4>' + eTitle + '</h4>' +
+          '<p>' + esc(t("empty.connectedButEmpty")) + '</p>' +
+          '<ol><li>' + eA + '</li><li>' + eB + '</li><li>' + esc(t("empty.refreshAfter")) + '</li></ol>';
       } else {
         msg = '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.6"><path d="M12 3l9 16H3L12 3z"/><path d="M12 9v5m0 3h.01"/></svg>' +
-          '<h4>' + esc((data.steamvr && data.steamvr.error) || "SteamVR 未就绪") + '</h4>' +
-          '<p>启动 SteamVR 后点击「刷新」重新连接。</p>';
+          '<h4>' + esc(t("empty.notReady")) + '</h4>' +
+          '<p>' + esc(t("empty.startVr")) + '</p>';
       }
       if (empty.dataset.msg !== msg) {
         empty.innerHTML = msg;
@@ -1292,12 +1969,12 @@
     el.className = "pill";
     if (!data.ok) {
       var sv = data.steamvr || {};
-      txt.textContent = sv.runtime_installed === false ? "未安装 SteamVR" : "SteamVR 未连接";
+      txt.textContent = sv.runtime_installed === false ? t("pill.notInstalled") : t("pill.disconnected");
       el.classList.add("err");
       return;
     }
     var s = computeStats(all);
-    txt.textContent = "已连接 · " + s.count + " 台设备" + (data.mock ? "（演示）" : "");
+    txt.textContent = t("pill.connected", { n: s.count }) + (data.mock ? t("pill.mock") : "");
     el.classList.add(s.low > 0 ? "warn" : "ok");
   }
 
@@ -1310,8 +1987,9 @@
     renderGrid(data, list);
     renderStatus(all, data);     // 连接台数始终是设备总数，不随筛选变
     var d = new Date(data.ts || Date.now());
-    $("stamp").textContent = "更新于 " + d.toLocaleTimeString("zh-CN", { hour12: false });
-    $("footnote").textContent = data.mock ? "演示数据模式（--mock）" : "电量低于 " + LOW + "% 会标红提示";
+    var loc = lang === "zh" ? "zh-CN" : (lang === "ja" ? "ja-JP" : (lang === "ko" ? "ko-KR" : "en-US"));
+    $("stamp").textContent = t("stamp.updated", { time: d.toLocaleTimeString(loc, { hour12: false }) });
+    $("footnote").textContent = data.mock ? t("foot.mock") : t("foot.low", { n: LOW });
     syncAnchor();                // 面板开着时，跟着齿轮的新位置走
   }
 
@@ -1332,7 +2010,7 @@
         // 连不上本地服务：显示「未连接」状态，不再切演示数据。
         render({ ok: false, ts: Date.now(), mock: false,
                  steamvr: { running: false, runtime_installed: true,
-                            error: "无法连接本地服务" },
+                            error: t("err.localService") },
                  devices: [], summary: null });
       })
       .finally(function () {
@@ -1410,35 +2088,41 @@
   var SLEEP_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="2"/></svg>';
 
   function bindAllPower(btn, wake) {
-    var verb = wake ? "唤醒" : "休眠";
     var act = wake ? "power-on-all" : "power-off-all";
     var svg = wake ? WAKE_SVG : SLEEP_SVG;
+    function label(kind, vars) {
+      return svg + t(kind === "busy" ? (wake ? "allp.waking" : "allp.sleeping")
+                     : kind === "done" ? (wake ? "allp.wokeDone" : "allp.sleptDone")
+                     : kind === "fail" ? (wake ? "allp.wakeFailed" : "allp.sleepFailed")
+                     : (wake ? "all.wake" : "all.sleep"), vars);
+    }
+    btn.dataset.powerMode = wake ? "wake" : "sleep";
     btn.addEventListener("click", function () {
       if (btn.disabled) return;
       btn.disabled = true;
       btn.classList.add("busy");
-      btn.innerHTML = svg + verb + "中…";
+      btn.innerHTML = label("busy");
       fetch("/api/lighthouse?action=" + act, { cache: "no-store" })
         .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
         .then(function (data) {
           if (data && data.ok) {
-            btn.innerHTML = svg + "已" + verb + " " + (data.succeeded || 0) + " 台";
+            btn.innerHTML = label("done", { n: data.succeeded || 0 });
           } else {
-            btn.innerHTML = svg + verb + "失败";
+            btn.innerHTML = label("fail");
           }
           refreshLighthouses();
           setTimeout(function () {
             btn.disabled = false;
             btn.classList.remove("busy");
-            btn.innerHTML = svg + "一键" + verb;
+            btn.innerHTML = label("idle");
           }, 2500);
         })
         .catch(function () {
-          btn.innerHTML = svg + verb + "失败";
+          btn.innerHTML = label("fail");
           setTimeout(function () {
             btn.disabled = false;
             btn.classList.remove("busy");
-            btn.innerHTML = svg + "一键" + verb;
+            btn.innerHTML = label("idle");
           }, 2000);
         });
     });
@@ -1446,9 +2130,10 @@
   bindAllPower($("wakeAll"), true);
   bindAllPower($("sleepAll"), false);
 
-  // 首屏：先显示一个空态骨架，等首次 poll 拉到真实数据再填充。
+  // 首屏：先把静态文案刷成当前语言，再显示一个空态骨架，等首次 poll 拉到真实数据再填充。
+  applyStatic();
   render({ ok: false, ts: Date.now(), mock: false,
-           steamvr: { running: false, runtime_installed: true, error: "正在连接…" },
+           steamvr: { running: false, runtime_installed: true, error: t("err.connecting") },
            devices: [], summary: null });
   syncControls();
   poll(true);
@@ -1475,18 +2160,22 @@
   var rowHeadless = $("rowHeadless"), rowFollow = $("rowFollow");
   var rowBaseOnApp = $("rowBaseOnApp"), rowBaseFollow = $("rowBaseFollow");
   var stVr = $("stVr"), stHmd = $("stHmd"), stDaemon = $("stDaemon");
-  var sheetTip = $("sheetTip"), sheetTipDefault = sheetTip.textContent;
+  var sheetTip = $("sheetTip");
   var settingsTimer = null;
   var anchorX = -1, anchorY = -1;   // 齿轮上次摆位时的坐标，用来发现它挪了
 
   function applySettings(st) {
     var ok = !!st && st.ok !== false;
+    // 服务端记住的语言优先：首屏 cookie 只是为了避免闪一下
+    if (ok && !forcedLang && st.lang && I18N[st.lang] && st.lang !== lang) {
+      setLang(st.lang, true);
+    }
     if (!ok) {
       sheet.classList.toggle("disabled", true);
-      stVr.textContent = "不可用";
+      stVr.textContent = t("val.unavailable");
       stHmd.textContent = "--";
       stDaemon.textContent = "--";
-      sheetTip.textContent = sheetTipDefault;
+      sheetTip.textContent = t("tip.default");
       return;
     }
     sheet.classList.toggle("disabled", false);
@@ -1495,15 +2184,13 @@
     baseOnAppToggle.checked = !!st.base_on_app;
     baseFollowToggle.checked = !!st.base_follow;
     rowHeadless.classList.toggle("busy", !!st.headless_busy);
-    stVr.textContent = st.steamvr ? "运行中" : "未运行";
-    stHmd.textContent = st.hmd ? "已接入" : (st.steamvr ? "未接入 · 空头显" : "未接入");
+    stVr.textContent = st.steamvr ? t("val.running") : t("val.notRunning");
+    stHmd.textContent = st.hmd ? t("val.hmdIn") : (st.steamvr ? t("val.hmdNull") : t("val.hmdOut"));
     stDaemon.textContent = st.daemon
-      ? (st.autostart ? "守候中 · 开机自启" : "守候中") : "已关闭";
+      ? (st.autostart ? t("val.daemonAuto") : t("val.daemonOn")) : t("val.daemonOff");
     sheetTip.textContent = st.headless_busy
-      ? "正在以空头显方式启动 SteamVR，约十几秒后设备才会枚举出来…"
-      : (st.runtime_installed === false
-        ? "没有检测到 SteamVR 运行时，装好 SteamVR 之后这两个开关才有意义。"
-        : sheetTipDefault);
+      ? t("tip.busy")
+      : (st.runtime_installed === false ? t("tip.noRuntime") : t("tip.default"));
   }
 
   function loadSettings() {
