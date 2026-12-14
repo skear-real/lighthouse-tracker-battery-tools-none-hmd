@@ -461,6 +461,43 @@ def follow_control(action: str = "") -> dict:
 _headless_busy = False
 
 
+def _reset_headless_session(reason: str = "") -> None:
+    """把免头显模式复位为关闭，并收掉由它拉起的 SteamVR。
+
+    关窗口后进程不会立刻退出（等心跳超时），这期间再「打开软件」会复用同一个
+    进程，内存里的开关就被带到下一次打开了 —— 所以每次新开窗口都要复位。
+    """
+    global _headless_session
+    was = _headless_session
+    _headless_session = False
+    log(f"settings: headless reset（{reason or '新窗口'}，原本 "
+        f"{'on' if was else 'off'}）")
+    if not was:
+        return
+    try:
+        stop_spawned_vrserver()          # 真头显在用的话它自己会跳过
+    except Exception as exc:
+        log(f"headless reset: stop vrserver failed: {exc}")
+    try:
+        restore_headless_config()
+    except Exception as exc:
+        log(f"headless reset: restore config failed: {exc}")
+
+
+def _remote_reset_headless(url: str) -> None:
+    """让已在运行的实例把免头显复位（新窗口复用了旧进程时调用）。"""
+    import urllib.request
+
+    try:
+        req = urllib.request.Request(
+            url.rstrip("/") + "/api/settings?action=headless-reset")
+        with urllib.request.urlopen(req, timeout=5) as rsp:
+            rsp.read(400)
+        log("reuse: asked running instance to reset headless")
+    except Exception as exc:
+        log(f"reuse: reset headless failed: {exc}")
+
+
 def _set_headless_session(on: bool) -> None:
     """切换「免头显模式」。只改内存，不写 settings.json —— 下次启动仍是关闭。"""
     global _headless_session
@@ -499,7 +536,9 @@ def _ensure_headless_vr() -> None:
         return
     _headless_busy = True
     try:
-        ok = start_steamvr(28.0)
+        # 28 秒在冷启动（Steam 客户端没在跑、要连驱动）时经常不够，
+        # 实测本机需要 45 秒以上，放宽到 75 秒。
+        ok = start_steamvr(75.0)
         log(f"settings: headless on -> steamvr {'started' if ok else 'failed'}")
     except Exception as exc:
         log(f"settings: headless start failed: {exc}")
@@ -527,7 +566,10 @@ def settings_control(action: str = "") -> dict:
     """设置面板的动作：headless-on/off、follow-on/off、base-follow-on/off，
     不带 action 只查状态。"""
     action = (action or "").strip().lower()
-    if action == "headless-on":
+    if action in ("headless-reset", "reset-headless"):
+        # 新窗口打开 = 用户又打开了一次软件：免头显必须回到关闭
+        _reset_headless_session("新窗口打开")
+    elif action == "headless-on":
         _set_headless_session(True)
         if not steamvr_up():
             threading.Thread(target=_ensure_headless_vr, daemon=True,
@@ -1450,6 +1492,9 @@ def main() -> int:
         if focus_app_window():
             log("focused existing app window")
             return 0
+        # 窗口已经关了但进程还活着（等心跳超时）：这次是新开一扇窗，
+        # 先让旧进程把免头显复位，否则「上次开了、这次还是开着」。
+        _remote_reset_headless(url)
         mode = open_app_window(url)
         log(f"reuse running instance on {url} ({mode})")
         return 0
