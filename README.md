@@ -9,7 +9,7 @@
 
 * 安装包：从 [Releases](../../releases) 下载 `TrackerBattery-Setup.exe`，双击安装
 * 默认安装到 `%LOCALAPPDATA%\TrackerBattery\`，并自动在桌面创建快捷方式
-* 单文件 exe（约 10 MB），内置界面与图标，可整个拷到别的电脑或 U 盘直接用
+* 程序是 onedir 结构（`TrackerBattery.exe` + `_internal/`），**整个文件夹**可以拷到别的电脑或 U 盘直接用
 
 行为说明：
 
@@ -327,14 +327,52 @@ SteamVR 对第三方追踪器的电量属性刷新频率较低（通常几十秒
 * `启用跟随SteamVR.bat` / `取消跟随SteamVR.bat` / `查看跟随状态.bat` —— 守候开关
 * `免头显看电量.bat` —— 不开头显、不开 SteamVR 界面直接看电量
 * `run.bat` —— 源码方式启动（没有 exe 时用）
-* `dist/TrackerBattery.exe` —— 打包产物
+* `dist/TrackerBattery/` —— 打包产物（onedir 结构：`TrackerBattery.exe` + `_internal/` 依赖目录）
+* `installer/` —— 安装器：`setup.spec` 把整个 `dist/TrackerBattery` 内嵌成单文件 `TrackerBattery-Setup.exe`
 
-重新打包：
+## 从源码构建
+
+依赖：Python 3.9+、`pip install openvr bleak pyinstaller`。
 
 ```bash
-python -m PyInstaller --noconfirm --onefile --windowed --name TrackerBattery ^
-  --icon assets/icon.ico --add-data "ui.html;." --add-data "assets/icon.ico;assets" ^
-  --add-data "assets/icon.png;assets" --collect-all openvr --clean app.py
+# 1. 主程序（onedir，产物在 dist/TrackerBattery/）
+python -m PyInstaller TrackerBattery.spec --noconfirm
+
+# 2. 安装包（可选，产物在 installer/dist/TrackerBattery-Setup.exe）
+cd installer
+python -m PyInstaller setup.spec --noconfirm
 ```
 
-依赖：Python 3.9+、`pip install openvr`；打包还需 `pip install pyinstaller`。
+> **为什么是 onedir 而不是 onefile**
+> 早期用 `--onefile`，单文件会在启动时把依赖解压到临时目录，部分机器上会报
+> `Failed to start embedded python interpreter`。改成 onedir 后依赖常驻 `_internal/`，
+> 不再有自解压环节。安装包仍是一个 exe，用户侧无差别。
+
+## 文件校验
+
+当前版本安装包（`TrackerBattery-Setup.exe`）：
+
+| 项 | 值 |
+| --- | --- |
+| 版本 | 1.0.0 |
+| 大小 | 27,090,379 字节 |
+| MD5 | `c5eb678ad2439a93e4d5beef9b938d34` |
+
+内嵌主程序 `TrackerBattery.exe`：
+
+| 项 | 值 |
+| --- | --- |
+| 大小 | 3,353,359 字节 |
+| MD5 | `fd5cdd48b9e3e9543ca25f0d88cc4e0a` |
+
+校验方法（Windows）：
+
+```powershell
+Get-FileHash .\TrackerBattery-Setup.exe -Algorithm MD5
+```
+
+> **注意**：PyInstaller 的 onefile 模式会把构建时间戳写进包里，所以
+> **同一个版本的安装包每次构建出来的 MD5 都会不同**。上表的 MD5 只对应
+> 本仓库 Releases 里发布的那个具体文件；你自己从源码构建时数值一定不一样，
+> 这不代表文件有问题。判断内容是否一致请比对内嵌主程序的 MD5。
+
