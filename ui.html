@@ -1,0 +1,1648 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+(function () { try {
+  var m = localStorage.getItem("tb_theme") || "auto";
+  var d = m === "auto"
+    ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+    : m;
+  document.documentElement.setAttribute("data-theme", d);
+} catch (e) {} })();
+</script>
+<title>Tracker Battery Tools</title>
+<style>
+  /* ---------- iOS 主题变量 ---------- */
+  :root,[data-theme="light"]{
+    --bg:#f2f2f7;
+    --panel:#ffffff;
+    --panel-2:#efeff4;
+    --seg-bg:#efeff4;
+    --seg-thumb:#ffffff;
+    --line:rgba(60,60,67,.10);
+    --line-strong:rgba(60,60,67,.20);
+    --txt:#1c1c1e;
+    --txt-dim:rgba(60,60,67,.72);
+    --txt-mute:#8a8a8e;
+    --ok:#34c759;
+    --mid:#ff9500;
+    --low:#ff3b30;
+    --unknown:#c7c7cc;
+    --accent:#007aff;
+    --track:rgba(120,120,128,.16);
+    --shadow:0 1px 1px rgba(0,0,0,.03),0 6px 18px -14px rgba(0,0,0,.30);
+    --shadow-lift:0 2px 6px rgba(0,0,0,.05),0 14px 30px -18px rgba(0,0,0,.35);
+    color-scheme:light;
+  }
+  [data-theme="dark"]{
+    --bg:#000000;
+    --panel:#1c1c1e;
+    --panel-2:#1c1c1e;
+    --seg-bg:#2c2c2e;
+    --seg-thumb:#636366;
+    --line:rgba(84,84,88,.34);
+    --line-strong:rgba(84,84,88,.56);
+    --txt:#ffffff;
+    --txt-dim:rgba(235,235,245,.78);
+    --txt-mute:#8e8e93;
+    --ok:#30d158;
+    --mid:#ff9f0a;
+    --low:#ff453a;
+    --unknown:#48484a;
+    --accent:#0a84ff;
+    --track:rgba(120,120,128,.32);
+    --shadow:0 1px 1px rgba(0,0,0,.5);
+    --shadow-lift:0 2px 10px rgba(0,0,0,.6);
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;min-height:100%;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",
+      "Helvetica Neue","Microsoft YaHei UI","Segoe UI",sans-serif;
+    -webkit-font-smoothing:antialiased;letter-spacing:-.005em;
+    transition:background .28s ease,color .28s ease;
+  }
+  .wrap{max-width:1120px;margin:0 auto;padding:26px 24px 22px;min-height:100vh;
+    display:flex;flex-direction:column}
+
+  /* ---------- header ---------- */
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:13px}
+  .logo{
+    width:46px;height:46px;border-radius:13px;display:grid;place-items:center;
+    background:linear-gradient(160deg,#0a84ff,#0060df);
+    box-shadow:0 6px 16px -8px rgba(0,122,255,.7),inset 0 1px 0 rgba(255,255,255,.28);
+  }
+  .logo svg{width:24px;height:24px;stroke:#fff;stroke-width:1.8}
+  h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.028em;line-height:1.15}
+  .sub{margin:4px 0 0;font-size:13px;color:var(--txt-mute);letter-spacing:-.005em}
+  .tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto}
+
+  .pill{
+    display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:999px;
+    font-size:13px;color:var(--txt-dim);background:var(--panel);
+    border:0;box-shadow:var(--shadow);white-space:nowrap;transition:.2s;
+  }
+  .pill .dot{width:8px;height:8px;border-radius:50%;background:var(--unknown)}
+  .pill.ok{color:var(--ok)}
+  .pill.ok .dot{background:var(--ok);animation:breathe 2.6s ease-in-out infinite}
+  .pill.warn{color:var(--mid)}
+  .pill.warn .dot{background:var(--mid)}
+  .pill.err{color:var(--low)}
+  .pill.err .dot{background:var(--low)}
+  @keyframes breathe{0%,100%{opacity:1}50%{opacity:.35}}
+
+  /* iOS 分段控件 */
+  .seg{display:flex;background:var(--seg-bg);border-radius:9px;padding:2px;height:32px;border:0}
+  .seg button{
+    appearance:none;border:0;background:transparent;color:var(--txt-dim);
+    font:inherit;font-size:12.5px;font-weight:500;padding:0 11px;border-radius:7px;
+    cursor:pointer;transition:background .18s,color .18s;
+  }
+  .seg button:hover{color:var(--txt)}
+  .seg button[aria-pressed="true"]{
+    background:var(--seg-thumb);color:var(--txt);font-weight:600;
+    box-shadow:0 1px 3px rgba(0,0,0,.14);
+  }
+  .btn{
+    height:32px;padding:0 14px;border-radius:10px;font:inherit;font-size:13px;font-weight:500;
+    cursor:pointer;color:var(--txt);background:var(--panel);border:0;box-shadow:var(--shadow);
+    transition:.18s;display:inline-flex;align-items:center;gap:7px;
+  }
+  .btn:hover{box-shadow:var(--shadow-lift)}
+  .btn:active{transform:scale(.97)}
+  .btn svg{width:14px;height:14px;stroke:currentColor;stroke-width:2}
+  .btn.spin svg{animation:rot .7s linear infinite}
+  @keyframes rot{to{transform:rotate(360deg)}}
+
+  /* ---------- banner ---------- */
+  #banner{display:grid;gap:8px;margin-top:16px}
+  .note{
+    display:flex;align-items:flex-start;gap:9px;padding:12px 14px;border-radius:14px;
+    font-size:13px;line-height:1.5;border:0;background:var(--panel);color:var(--txt-dim);
+  }
+  .note b{color:var(--txt);font-weight:600}
+  .note.alert{background:color-mix(in srgb,var(--low) 11%,var(--panel));color:var(--low)}
+  .note.warn{background:color-mix(in srgb,var(--mid) 11%,var(--panel));color:#a35f00}
+  [data-theme="dark"] .note.warn{background:color-mix(in srgb,var(--mid) 9%,var(--panel));
+    color:#ffb340}
+  .note.info{background:color-mix(in srgb,var(--accent) 10%,var(--panel));color:var(--accent)}
+  .note .ico{flex:0 0 auto;margin-top:1px}
+  .note .ico svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.8}
+  .note code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
+    background:rgba(120,120,128,.14);padding:1px 5px;border-radius:5px;font-size:12px}
+
+  /* ---------- stats ---------- */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
+  .stat{padding:13px 15px;border-radius:16px;background:var(--panel);box-shadow:var(--shadow)}
+  .stat .k{font-size:11.5px;color:var(--txt-mute);letter-spacing:.01em}
+  .stat .v{margin-top:5px;font-size:25px;font-weight:600;letter-spacing:-.03em;
+    font-variant-numeric:tabular-nums;line-height:1.08}
+  .stat .v small{font-size:12px;font-weight:400;color:var(--txt-mute);margin-left:2px;
+    letter-spacing:0}
+  .stat.bad .v{color:var(--low)}
+  .stat.good .v{color:var(--ok)}
+  /* 「全部」时第二张卡改装成四项拆分：追踪器 / 手柄 / 基站 / 头显 */
+  .stat .bd{display:none;margin-top:5px;height:32px;align-items:center;gap:11px;
+    font-variant-numeric:tabular-nums;flex-wrap:wrap}
+  .stat.split .v{display:none}
+  .stat.split .bd{display:flex}
+  .stat .bd .bi{display:inline-flex;align-items:baseline;gap:3px;white-space:nowrap}
+  .stat .bd b{font-size:17px;font-weight:600;letter-spacing:-.02em}
+  .stat .bd i{font-style:normal;font-size:10.5px;color:var(--txt-mute)}
+
+  /* ---------- filters ---------- */
+  .filterbar{display:flex;align-items:center;gap:8px;margin:16px 0 12px;flex-wrap:wrap}
+  .filterbar .lbl{font-size:13px;color:var(--txt-mute);margin-right:2px}
+  .chip{
+    height:30px;padding:0 13px;border-radius:999px;font:inherit;font-size:13px;font-weight:500;
+    cursor:pointer;color:var(--txt-dim);background:var(--panel);border:0;box-shadow:var(--shadow);
+    transition:.18s;
+  }
+  .chip:hover{color:var(--txt)}
+  .chip[aria-pressed="true"]{background:var(--accent);color:#fff;
+    box-shadow:0 4px 12px -6px rgba(0,122,255,.8)}
+  .filterbar .grow{flex:1}
+  .filterbar .stamp{font-size:12px;color:var(--txt-mute);font-variant-numeric:tabular-nums}
+  /* 一键唤醒/休眠全部基站：只在基站筛选时显示 */
+  .all-btn{
+    display:none;height:30px;padding:0 14px;border-radius:999px;font:inherit;font-size:13px;
+    font-weight:600;cursor:pointer;align-items:center;gap:6px;border:0;
+    color:#fff;transition:.18s;
+  }
+  .all-btn svg{width:13px;height:13px;stroke:currentColor;stroke-width:2;fill:none;
+    stroke-linecap:round;stroke-linejoin:round}
+  .all-btn:hover{filter:brightness(1.06)}
+  .all-btn:active{transform:scale(.96)}
+  .all-btn:disabled{opacity:.5;cursor:default;pointer-events:none}
+  .all-btn.busy svg{animation:rot .7s linear infinite}
+  .all-btn.wake{background:var(--accent);box-shadow:0 4px 12px -6px rgba(0,122,255,.8)}
+  .all-btn.sleep{background:var(--mid);box-shadow:0 4px 12px -6px rgba(255,149,0,.8)}
+  .filterbar.show-sleep-all .all-btn{display:inline-flex}
+
+  /* ---------- grid / cards ---------- */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(246px,1fr));gap:14px;margin-bottom:14px}
+  .card{
+    position:relative;padding:15px 15px 13px;border-radius:20px;overflow:hidden;
+    background:var(--panel);box-shadow:var(--shadow);
+    transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s ease;
+  }
+  @keyframes rise{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:none}}
+  .card.is-new{animation:rise .45s cubic-bezier(.2,.8,.2,1) both}
+  .card:hover{transform:translateY(-2px);box-shadow:var(--shadow-lift)}
+  .card::after{
+    content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+    background:radial-gradient(150px 95px at 84% -12%,var(--glow,transparent),transparent 72%);
+  }
+  .card[data-status="ok"]{--c:var(--ok);--glow:rgba(52,199,89,.10)}
+  .card[data-status="mid"]{--c:var(--mid);--glow:rgba(255,149,0,.10)}
+  .card[data-status="low"]{--c:var(--low);--glow:rgba(255,59,48,.13)}
+  .card[data-status="charging"]{--c:var(--accent);--glow:rgba(0,122,255,.11)}
+  .card[data-status="unknown"]{--c:var(--unknown);--glow:transparent}
+
+  .card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .ident{display:flex;align-items:center;gap:8px;min-width:0}
+  /* 统一：所有卡片顶部左侧都是「编号 + 标签」，右侧留给电源按钮（仅基站） */
+  .idx{font-size:12px;color:var(--txt-mute);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .tag{
+    font-size:11px;padding:2px 8px;border-radius:999px;color:var(--txt-mute);
+    background:color-mix(in srgb,var(--txt-mute) 15%,transparent);
+    white-space:nowrap;flex:0 0 auto;
+  }
+  .gaugewrap{display:flex;align-items:center;gap:12px;margin:9px 0 8px}
+  .gauge{position:relative;width:86px;height:86px;flex:0 0 auto}
+  .gauge svg{width:86px;height:86px;transform:rotate(-90deg)}
+  .gauge .track{fill:none;stroke:var(--track);stroke-width:6}
+  .gauge .val{fill:none;stroke:var(--c);stroke-width:6;stroke-linecap:round;
+    transition:stroke-dashoffset .55s cubic-bezier(.4,0,.2,1),stroke .35s}
+  .gv{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-variant-numeric:tabular-nums;letter-spacing:-.03em;color:var(--txt);
+  }
+  .gv b{font-size:24px;font-weight:600;line-height:1;display:inline-flex;align-items:baseline}
+  .gv b .unit{font-size:11px;font-weight:500;color:var(--txt-mute);margin-left:2px;
+    letter-spacing:0}
+  .gv.none b{font-size:17px;font-weight:500;color:var(--txt-mute)}
+  .gv.none b .unit{display:none}
+  /* 基站：环里放扫描图标，不显示电量数字 */
+  .baseicon{display:none;position:absolute;inset:0;place-items:center;color:var(--c)}
+  .gauge.is-base .gv{display:none}
+  .gauge.is-base .baseicon{display:grid}
+  .baseicon svg{width:33px;height:33px;stroke:currentColor;stroke-width:1.7;
+    animation:scanPulse 2.3s ease-in-out infinite}
+  .gauge.is-base.idle .val{stroke:var(--unknown)}
+  .gauge.is-base.idle .baseicon{color:var(--unknown)}
+  .gauge.is-base.idle .baseicon svg{animation:none;opacity:.45}
+  @keyframes scanPulse{0%,100%{opacity:.45;transform:scale(.93)}50%{opacity:1;transform:scale(1)}}
+  .cardinfo{min-width:0;flex:1}
+  .cardinfo h3{margin:0;font-size:15px;font-weight:600;line-height:1.32;
+    letter-spacing:-.015em;word-break:break-word}
+  .cardinfo .serial{
+    margin:4px 0 0;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
+    font-size:11px;color:var(--txt-mute);letter-spacing:0;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .badge{
+    display:inline-flex;align-items:center;gap:5px;margin-top:8px;padding:2px 9px;border-radius:999px;
+    font-size:11.5px;font-weight:500;color:var(--c);letter-spacing:0;
+    background:color-mix(in srgb,var(--c) 12%,transparent);
+  }
+  .badge .dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+  /* 基站：状态由 pstate 统一显示（含待扫描/连接失败/切换中），badge 与之重复，隐藏 */
+  .card.is-base .badge{display:none}
+  /* 统一：基站卡片与追踪器/手柄/头显一致——名称显示在环旁（cardinfo .topname），
+     序列号也照常显示，底部不再重复放名称，避免同一段文字出现两遍 */
+  .card.is-base .cardinfo .topname{display:block}
+  .card.is-base .cardinfo .serial{display:block}
+  .card.is-base .foot .devname{display:none}
+  /* 运动状态：边框呼吸发光 + 顶部独立提示，不占用电量/充电徽章 */
+  .card.moving{animation:movingGlow 1.9s ease-in-out infinite}
+  @keyframes movingGlow{
+    0%,100%{box-shadow:var(--shadow),0 0 0 1px color-mix(in srgb,var(--accent) 30%,transparent),
+      0 6px 18px -8px color-mix(in srgb,var(--accent) 35%,transparent)}
+    50%{box-shadow:var(--shadow-lift),0 0 0 2px color-mix(in srgb,var(--accent) 30%,transparent),
+      0 10px 28px -8px color-mix(in srgb,var(--accent) 45%,transparent)}
+  }
+  .motion{display:none;align-items:center;gap:4px;font-size:11.5px;font-weight:500;
+    color:var(--accent)}
+  .card.moving .motion{display:inline-flex}
+  .motion::before{
+    content:"";width:6px;height:6px;border-radius:50%;background:currentColor;
+    animation:motionPulse 1.15s ease-in-out infinite;
+  }
+  @keyframes motionPulse{0%,100%{opacity:1;transform:scale(1)}
+    50%{opacity:.3;transform:scale(.6)}}
+
+  .meter{height:5px;border-radius:999px;background:var(--track);overflow:hidden;margin-top:2px}
+  .meter span{display:block;height:100%;border-radius:999px;background:var(--c);
+    transition:width .6s cubic-bezier(.3,.9,.3,1)}
+  /* 绿条与底部分割线之间的统一容器：追踪器放电量曲线(spark)，基站放唤醒/休眠按钮(powerctl)。
+     两者互斥显示，但容器固定高度(27px)+统一上边距(9px)，保证底部分割线(foot border-top)严格对齐。 */
+  .subrow{height:27px;margin-top:9px;display:flex;align-items:center}
+  .spark{display:block;width:100%;height:18px;overflow:visible}
+  .spark polyline{fill:none;stroke:var(--c);stroke-width:1.7;stroke-linejoin:round;
+    stroke-linecap:round;opacity:.9}
+  .spark .fill{fill:var(--c);opacity:.08;stroke:none}
+  .spark text{display:none}
+  .foot{display:flex;justify-content:space-between;align-items:center;margin-top:11px;
+    font-size:11.5px;color:var(--txt-mute);letter-spacing:0;gap:8px;flex-wrap:wrap;
+    padding-top:10px;border-top:.5px solid var(--line)}
+
+  /* ---------- 基站电源控制 ---------- */
+  /* 基站状态统一由中部 pstate 胶囊显示（运行中/休眠中/状态未知/切换中），
+     底部右侧 rm 与之重复，隐藏掉 */
+  .card.is-base .foot .rm{display:none}
+  .powerctl{display:none;align-items:center;gap:6px;flex:0 0 auto}
+  /* 基站：唤醒/休眠按钮在绿条下方（subrow 容器内垂直居中），与追踪器的电量曲线
+     占据同一容器，底部白条分割线天然对齐 */
+  .card.is-base .powerctl{display:flex}
+  .card.is-base .powerctl .pbtn{height:20px;padding:0 12px;line-height:20px}
+  .pbtn{
+    appearance:none;border:0;cursor:pointer;font:inherit;font-size:11.5px;font-weight:600;
+    padding:5px 12px;border-radius:999px;letter-spacing:.01em;white-space:nowrap;
+    display:inline-flex;align-items:center;gap:5px;transition:.18s;
+    color:var(--txt-dim);background:var(--seg-bg);
+  }
+  .pbtn:hover{color:var(--txt);box-shadow:var(--shadow);transform:translateY(-1px)}
+  .pbtn:active{transform:scale(.95)}
+  .pbtn svg{width:12px;height:12px;stroke:currentColor;stroke-width:2;fill:none;
+    stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+  .pbtn.wake{color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+  .pbtn.wake:hover{color:#fff;background:var(--accent)}
+  .pbtn.sleep{color:var(--mid);background:color-mix(in srgb,var(--mid) 14%,transparent)}
+  .pbtn.sleep:hover{color:#fff;background:var(--mid)}
+  .pbtn.busy{opacity:.45;pointer-events:none}
+  .pbtn.busy svg{animation:rot .7s linear infinite}
+  .pstate{display:none;align-items:center;gap:5px;font-size:11px;color:var(--txt-mute);
+    white-space:nowrap;flex:0 0 auto;max-width:140px;margin-top:8px;
+    padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--txt-mute) 10%,transparent)}
+  .card.is-base .pstate{display:inline-flex}
+  .pstate .ptxt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pstate .dot{width:7px;height:7px;border-radius:50%;background:var(--unknown);flex:0 0 auto}
+  .pstate.on .dot{background:var(--ok)}
+  .pstate.off .dot{background:var(--mid)}
+  .pstate.err .dot{background:var(--low)}
+  .pstate.on{color:var(--ok)}
+  .pstate.off{color:var(--mid)}
+  .pstate.err{color:var(--low)}
+
+  /* ---------- 品牌标识 ---------- */
+  .mfwrap{display:inline-flex;align-items:center;gap:7px;min-width:0;flex:1 1 auto}
+  /* 底部名称统一隐藏：所有卡片的名称都显示在环旁（cardinfo .topname），
+     底部只放品牌 logo + 厂商文字，不再重复名称 */
+  .foot .devname{display:none}
+  .foot .mf{flex:0 0 auto;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .brandlogo{display:none;flex:0 0 auto;background-repeat:no-repeat;
+    background-position:center;background-size:contain;opacity:.95}
+  .brandlogo.tundra{display:inline-block;width:26px;height:17px;
+    background-image:url("data:image/png;base64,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")}
+  .brandlogo.vive{display:inline-block;width:19px;height:17px;
+    background-image:url("data:image/png;base64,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")}
+  /* 金色 VALVE 胶囊标：valve 出品的头显/手柄用 */
+  .brandlogo.valve{display:inline-block;width:42px;height:14px;
+    background-image:url("data:image/png;base64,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")}
+  [data-theme="light"] .brandlogo.vive{filter:brightness(.88) saturate(1.3)}
+  [data-theme="light"] .brandlogo.tundra{filter:brightness(.92) saturate(1.15)}
+  [data-theme="light"] .brandlogo.valve{filter:brightness(.9) saturate(1.2)}
+
+
+  .empty{
+    grid-column:1/-1;padding:48px 22px;text-align:center;border-radius:20px;
+    background:var(--panel);color:var(--txt-dim);box-shadow:var(--shadow);
+  }
+  .empty svg{width:40px;height:40px;stroke:var(--txt-mute);stroke-width:1.5;margin-bottom:12px}
+  .empty h4{margin:0 0 7px;font-size:16px;font-weight:600;letter-spacing:-.015em;color:var(--txt)}
+  .empty p{margin:0;font-size:13px;line-height:1.65;color:var(--txt-mute)}
+  .empty ol{margin:14px auto 0;padding-left:20px;text-align:left;max-width:340px;
+    font-size:13px;line-height:1.95;color:var(--txt-dim)}
+
+  footer{margin-top:auto;display:flex;align-items:center;justify-content:space-between;
+    gap:14px;flex-wrap:wrap;font-size:12px;color:var(--txt-mute);
+    padding-top:16px;border-top:.5px solid var(--line)}
+  footer:empty{display:none}
+  .credit{font-size:11px;color:var(--txt-mute);opacity:.85;letter-spacing:.01em}
+
+  /* ---------- iOS 开关 ---------- */
+  .toggle{display:inline-flex;align-items:center;gap:9px;cursor:pointer;user-select:none;
+    font-size:13px;color:var(--txt-dim)}
+  .toggle input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+  .toggle .track{position:relative;flex:0 0 auto;width:38px;height:23px;border-radius:999px;
+    background:var(--track);transition:background .25s ease}
+  .toggle .knob{position:absolute;top:2px;left:2px;width:19px;height:19px;border-radius:50%;
+    background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.18);transition:left .22s cubic-bezier(.3,1.3,.5,1)}
+  .toggle input:checked + .track{background:var(--ok)}
+  .toggle input:checked + .track .knob{left:17px}
+  .toggle input:focus-visible + .track{outline:2px solid var(--accent);outline-offset:2px}
+  .toggle:hover{color:var(--txt)}
+  .toggle.busy{opacity:.45;pointer-events:none}
+
+  /* ---------- 设置面板（iOS 弹出卡片） ---------- */
+  .btn.icon{width:32px;padding:0;justify-content:center;color:var(--txt-dim)}
+  .btn.icon:hover{color:var(--txt)}
+  .btn.icon svg{width:16px;height:16px;stroke-width:1.7;
+    transition:transform .34s cubic-bezier(.22,1,.36,1)}
+  /* 面板打开时齿轮保持高亮并轻微转动，面板正是从它身上展开的 */
+  .btn.icon[aria-expanded="true"]{color:var(--txt);background:var(--seg-bg);box-shadow:none}
+  .btn.icon[aria-expanded="true"] svg{transform:rotate(30deg)}
+  .sheet-mask{
+    position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.26);
+    -webkit-backdrop-filter:blur(10px) saturate(1.2);
+    backdrop-filter:blur(10px) saturate(1.2);
+    opacity:0;transition:opacity .22s ease;
+  }
+  [data-theme="dark"] .sheet-mask{background:rgba(0,0,0,.56)}
+  .sheet-mask[hidden]{display:none}
+  .sheet-mask.in{opacity:1}
+  /* 齿轮弹出面板：位置由 JS 依齿轮按钮实测坐标摆放，
+     --ox/--oy 是齿轮中心相对面板左上角的偏移（可为负，即面板外），
+     缩放入场就以这个点为原点，看上去是从齿轮里"长"出来的 */
+  .sheet{
+    position:fixed;left:0;top:0;
+    width:min(396px,calc(100vw - 24px));max-height:calc(100vh - 96px);overflow:auto;
+    background:var(--panel);border-radius:22px;padding:4px 0 16px;
+    box-shadow:0 26px 64px -24px rgba(0,0,0,.5),0 0 0 .5px var(--line);
+    transform-origin:var(--ox,88%) var(--oy,-14px);
+    transform:scale(.9);opacity:0;
+    transition:transform .34s cubic-bezier(.22,1,.36,1),opacity .18s ease,
+      left .22s ease,top .22s ease;
+    will-change:transform,opacity;
+  }
+  .sheet-mask.in .sheet{transform:none;opacity:1}
+  .sheet-head{display:flex;align-items:center;justify-content:space-between;
+    padding:12px 18px 4px}
+  .sheet-head h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.022em}
+  .sheet-x{width:28px;height:28px;border:0;border-radius:50%;cursor:pointer;
+    background:var(--seg-bg);color:var(--txt-dim);display:inline-flex;
+    align-items:center;justify-content:center;transition:color .18s}
+  .sheet-x:hover{color:var(--txt)}
+  .sheet-x svg{width:12px;height:12px;stroke:currentColor;stroke-width:2.6}
+  .sheet-sec{padding:16px 20px 7px;font-size:11px;font-weight:600;letter-spacing:.05em;
+    color:var(--txt-mute)}
+  .group{margin:0 12px;background:var(--seg-bg);border-radius:14px;overflow:hidden}
+  .row{display:flex;align-items:center;gap:14px;padding:12px 14px;border-top:.5px solid var(--line)}
+  .row:first-child{border-top:0}
+  .row .rt{flex:1;min-width:0}
+  .row .rl{font-size:14.5px;font-weight:500;letter-spacing:-.012em}
+  .row .rd{margin-top:3px;font-size:12px;line-height:1.45;color:var(--txt-mute)}
+  .row.ro{padding:10px 14px;border-top:.5px solid var(--line)}
+  .row.ro .rl{font-size:13.5px;font-weight:400;color:var(--txt-dim)}
+  .row.ro .rv{margin-left:auto;font-size:13px;color:var(--txt-dim);
+    font-variant-numeric:tabular-nums}
+  /* 读取频率 / 主题色调两个分段控件：贴行右端 */
+  .row .seg{margin-left:auto;flex:0 0 auto;height:30px}
+  .row .seg button{padding:0 9px;font-size:12px}
+  .sheet-tip{margin:14px 20px 0;font-size:11.5px;line-height:1.65;color:var(--txt-mute)}
+  .row .toggle .track{width:44px;height:26px}
+  .row .toggle .knob{width:22px;height:22px}
+  .row .toggle input:checked + .track .knob{left:20px}
+  .row.busy{opacity:.42;pointer-events:none}
+  .sheet.disabled .row .toggle{opacity:.4;pointer-events:none}
+
+  @media (prefers-reduced-motion:reduce){
+    *{animation-duration:.01ms !important;animation-iteration-count:1 !important;
+      transition-duration:.01ms !important}
+  }
+  @media (max-width:720px){
+    .wrap{padding:22px 16px 30px}
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .grid{grid-template-columns:1fr}
+    h1{font-size:22px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="pill" id="status"><span class="dot"></span><span id="statusText">连接中…</span></span>
+    <div class="brand">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7">
+          <rect x="4" y="3" width="16" height="18" rx="4"/>
+          <circle cx="12" cy="10.5" r="2.6"/>
+          <path d="M9 17h6"/>
+        </svg>
+      </span>
+      <div>
+        <h1>tracker battery tools</h1>
+        <p class="sub">VIVE Tracker / Tundra Tracker · via SteamVR</p>
+      </div>
+    </div>
+    <div class="tools">
+      <button class="btn" id="refresh" title="立即刷新 (R)">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
+          <path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/>
+        </svg>
+        刷新
+      </button>
+      <button class="btn icon" id="settingsBtn" title="设置" aria-label="设置" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="banner"></div>
+  <section class="stats" id="stats"></section>
+
+  <div class="filterbar">
+    <span class="lbl">显示</span>
+    <button class="chip" data-filter="tracker" aria-pressed="true">追踪器</button>
+    <button class="chip" data-filter="controller" aria-pressed="false">手柄</button>
+    <button class="chip" data-filter="base" aria-pressed="false">基站</button>
+    <button class="chip" data-filter="hmd" aria-pressed="false">头显</button>
+    <button class="chip" data-filter="all" aria-pressed="false">全部</button>
+    <span class="grow"></span>
+    <button class="all-btn wake" id="wakeAll" type="button" title="一键唤醒全部基站">
+      <svg viewBox="0 0 24 24"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/></svg>
+      一键唤醒
+    </button>
+    <button class="all-btn sleep" id="sleepAll" type="button" title="一键休眠全部基站">
+      <svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="2"/></svg>
+      一键休眠
+    </button>
+    <span class="stamp" id="stamp">--:--:--</span>
+  </div>
+
+  <section class="grid" id="grid"></section>
+
+  <footer></footer>
+</div>
+
+<div class="sheet-mask" id="settingsMask" hidden>
+  <div class="sheet" id="settingsSheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-head">
+      <h2 id="sheetTitle">设置</h2>
+      <button class="sheet-x" id="sheetClose" aria-label="关闭设置">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M5 5l14 14M19 5L5 19"/></svg>
+      </button>
+    </div>
+
+    <div class="sheet-sec">SteamVR</div>
+    <div class="group">
+      <div class="row" id="rowHeadless">
+        <div class="rt">
+          <div class="rl">免头显模式</div>
+          <div class="rd">没有头显也能拉起 SteamVR 读取电量</div>
+        </div>
+        <label class="toggle" for="headlessToggle">
+          <input type="checkbox" id="headlessToggle">
+          <span class="track"><span class="knob"></span></span>
+        </label>
+      </div>
+      <div class="row" id="rowFollow">
+        <div class="rt">
+          <div class="rl">随 SteamVR 自动开关</div>
+          <div class="rd">SteamVR 启动时自动弹出窗口，关闭时自动收走</div>
+        </div>
+        <label class="toggle" for="followToggle">
+          <input type="checkbox" id="followToggle">
+          <span class="track"><span class="knob"></span></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="sheet-sec">基站</div>
+    <div class="group">
+      <div class="row" id="rowBaseOnApp">
+        <div class="rt">
+          <div class="rl">基站随软件开启关闭</div>
+          <div class="rd">打开软件时唤醒全部基站，关闭软件时休眠全部基站</div>
+        </div>
+        <label class="toggle" for="baseOnAppToggle">
+          <input type="checkbox" id="baseOnAppToggle">
+          <span class="track"><span class="knob"></span></span>
+        </label>
+      </div>
+      <div class="row" id="rowBaseFollow">
+        <div class="rt">
+          <div class="rl">基站随 SteamVR 联动</div>
+          <div class="rd">SteamVR 启动时唤醒基站，关闭时休眠基站</div>
+        </div>
+        <label class="toggle" for="baseFollowToggle">
+          <input type="checkbox" id="baseFollowToggle">
+          <span class="track"><span class="knob"></span></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="sheet-sec">读取与外观</div>
+    <div class="group">
+      <div class="row" id="rowRate">
+        <div class="rt">
+          <div class="rl">电池读取频率</div>
+          <div class="rd">多久向 SteamVR 读一次电量</div>
+        </div>
+        <div class="seg" id="rate" role="group" aria-label="电池读取频率">
+          <button data-rate="1500" aria-pressed="true">1.5s</button>
+          <button data-rate="5000" aria-pressed="false">5s</button>
+          <button data-rate="15000" aria-pressed="false">15s</button>
+          <button data-rate="0" aria-pressed="false">暂停</button>
+        </div>
+      </div>
+      <div class="row" id="rowTheme">
+        <div class="rt">
+          <div class="rl">主题色调</div>
+          <div class="rd">浅色、深色，或跟随系统</div>
+        </div>
+        <div class="seg" id="themeSeg" role="group" aria-label="主题色调">
+          <button data-mode="light" aria-pressed="false">浅色</button>
+          <button data-mode="dark" aria-pressed="false">深色</button>
+          <button data-mode="auto" aria-pressed="true">自动</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sheet-sec">当前状态</div>
+    <div class="group">
+      <div class="row ro"><span class="rl">SteamVR</span><span class="rv" id="stVr">--</span></div>
+      <div class="row ro"><span class="rl">头显</span><span class="rv" id="stHmd">--</span></div>
+      <div class="row ro"><span class="rl">后台守候</span><span class="rv" id="stDaemon">--</span></div>
+    </div>
+
+    <div class="sheet-sec">说明</div>
+    <div class="group">
+      <div class="row ro"><span class="rl">数据来源：SteamVR 运行时（OpenVR · Prop_DeviceBatteryPercentage）</span></div>
+      <div class="row ro"><span class="rl" id="footnote">电量低于 20% 会标红提示</span></div>
+    </div>
+
+    <p class="sheet-tip" id="sheetTip">四项设置都会被记住，下次打开窗口继续生效。免头显只在没有接真实头显时启用，接上头显后会自动让开。</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var LOW = 20;
+  var RING_R = 39, RING_C = 2 * Math.PI * RING_R;
+  var rate = 1500;
+  var timer = null;
+  var lastData = null;
+  var filter = "tracker";   // 默认只看追踪器
+  // 支持 URL hash 深链：#base / #tracker / #controller / #hmd / #all（方便调试与直接打开）
+  (function () {
+    var h = (location.hash || "").replace("#", "");
+    if (["tracker", "controller", "base", "hmd", "all"].indexOf(h) >= 0) filter = h;
+  })();
+  var history = new Map(); // serial -> [pct,...]
+  var lastPctMap = new Map();  // serial -> 上一次电量，只有变过才记曲线点
+  var cardMap = new Map();     // serial -> 卡片节点缓存，做增量更新用
+  var statNodes = null;        // 顶部四个统计卡节点缓存
+
+  /* ---------- 白天 / 夜晚模式 ---------- */
+  var THEME_KEY = "tb_theme";
+  var themeSeg = document.getElementById("themeSeg");
+
+  function themeMode() {
+    try { return localStorage.getItem(THEME_KEY) || "auto"; } catch (e) { return "auto"; }
+  }
+
+  function applyTheme(mode) {
+    var resolved = mode === "auto"
+      ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+      : mode;
+    document.documentElement.setAttribute("data-theme", resolved);
+    try { localStorage.setItem(THEME_KEY, mode); } catch (e) {}
+    Array.prototype.forEach.call(themeSeg.querySelectorAll("button"), function (b) {
+      b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
+    });
+  }
+
+  Array.prototype.forEach.call(themeSeg.querySelectorAll("button"), function (b) {
+    b.addEventListener("click", function () { applyTheme(b.dataset.mode); });
+  });
+
+  var darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+  function onSystemThemeChange() {
+    if (themeMode() === "auto") applyTheme("auto");
+  }
+  if (darkQuery.addEventListener) darkQuery.addEventListener("change", onSystemThemeChange);
+  else if (darkQuery.addListener) darkQuery.addListener(onSystemThemeChange);
+
+  applyTheme(themeMode());
+
+  var $ = function (id) { return document.getElementById(id); };
+  var grid = $("grid"), statsEl = $("stats"), banner = $("banner");
+
+  /* ----------------------------- 独立窗口适配 -------------------------
+     以 Edge/Chrome app 模式打开时，默认窗口尺寸偏大（浏览器默认值），
+     这里把它收成一个紧凑的应用窗口；普通浏览器标签页里调用会被忽略。 */
+  (function () {
+    try {
+      if (window.outerHeight <= 900 && window.outerWidth <= 1200) return;
+      [0, 400, 1000].forEach(function (d) {
+        setTimeout(function () {
+          try { window.resizeTo(1180, 900); } catch (e) {}
+        }, d);
+      });
+    } catch (e) { /* ignore */ }
+  })();
+
+  /* ----------------------------- 偏好记忆 ---------------------------- */
+  try {
+    var savedRate = localStorage.getItem("tb_rate");
+    if (savedRate !== null) rate = parseInt(savedRate, 10) || 0;
+    // 筛选不做持久化：每次打开都从「追踪器」开始，避免残留记忆盖掉默认值
+  } catch (e) { /* ignore */ }
+
+  /* ----------------------------- 统计 -------------------------------- */
+  function summarize(devices) {
+    var pcts = devices.filter(function (d) { return d.battery_pct !== null && d.battery_pct !== undefined; })
+                      .map(function (d) { return d.battery_pct; });
+    return {
+      count: devices.length,
+      trackers: devices.filter(function (d) { return d.class_raw === 3; }).length,
+      controllers: devices.filter(function (d) { return d.class_raw === 2; }).length,
+      low_count: devices.filter(function (d) {
+        return d.battery_pct !== null && d.battery_pct !== undefined && d.battery_pct < LOW;
+      }).length,
+      charging_count: devices.filter(function (d) { return d.charging; }).length,
+      unknown_count: devices.filter(function (d) { return d.battery_pct === null || d.battery_pct === undefined; }).length,
+      min_pct: pcts.length ? Math.min.apply(null, pcts) : null,
+      avg_pct: pcts.length ? Math.round(pcts.reduce(function (a, b) { return a + b; }, 0) / pcts.length) : null
+    };
+  }
+
+  /* ----------------------------- 渲染 -------------------------------- */
+  function icon(path) {
+    return '<span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8">' + path + '</svg></span>';
+  }
+
+  function renderBanner(data) {
+    var html = "";
+    var sv = data.steamvr || {};
+    if (!data.ok) {
+      var err = sv.error || "无法连接 SteamVR";
+      var steps = sv.runtime_installed === false
+        ? "未检测到 SteamVR 运行时，请先安装 SteamVR。"
+        : "请先启动 SteamVR，并确认追踪器已开机、已配对（dongle 已插好）。";
+      // 蓝牙已扫到基站时，基站无需 SteamVR 也能控制，只提示追踪器/手柄仍需 SteamVR
+      if (bleDevices.length) {
+        html += '<div class="note info">' + icon('<circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/>') +
+          '<div><b>蓝牙已发现 ' + bleDevices.length + ' 台基站</b>，可直接唤醒/休眠（无需 SteamVR）。' +
+          '<br>追踪器 / 手柄 / 头显的电量仍需 SteamVR 上报。</div></div>';
+      } else {
+        html += '<div class="note alert">' + icon('<path d="M12 3l9 16H3L12 3z"/><path d="M12 9v5m0 3h.01"/>') +
+          '<div><b>' + esc(err) + '</b><br>' + esc(steps) + '</div></div>';
+      }
+    }
+    var list = visibleDevices(data);
+    var s = computeStats(list);
+    if (data.ok && s.low > 0) {
+      var lows = list.filter(function (d) {
+        return d.battery_pct !== null && d.battery_pct !== undefined && d.battery_pct < LOW;
+      }).map(function (d) {
+        return (d.model || "追踪器") + " #" + d.index + "（" + d.battery_pct + "%）";
+      });
+      html += '<div class="note warn">' + icon('<path d="M12 3l9 16H3L12 3z"/><path d="M12 9v5m0 3h.01"/>') +
+        '<div><b>' + s.low + ' 台设备电量低于 ' + LOW + '%</b>：' + esc(lows.join("、")) + '，建议尽快充电。</div></div>';
+    }
+    banner.innerHTML = html;
+  }
+
+  function computeStats(list) {
+    var s = { count: list.length, trackers: 0, controllers: 0, bases: 0, headsets: 0, low: 0, charging: 0, min: null };
+    list.forEach(function (d) {
+      if (d.class_raw === 3) s.trackers++;
+      if (d.class_raw === 2) s.controllers++;
+      if (d.class_raw === 4) s.bases++;
+      if (d.class_raw === 1) s.headsets++;
+      if (d.charging) s.charging++;
+      var p = d.battery_pct;
+      if (p !== null && p !== undefined) {
+        if (s.min === null || p < s.min) s.min = p;
+        if (p < LOW) s.low++;
+      }
+    });
+    return s;
+  }
+
+  /* 顶部统计卡永远描述「全场设备」：台数、最低电量、低电量不受筛选影响，
+     只有第二张卡的标题 / 数字跟着筛选走（看手柄时数手柄，看基站时数基站） */
+  var CAT_META = {
+    tracker:    { k: "追踪器", u: "个", pick: "trackers" },
+    controller: { k: "手柄",   u: "个", pick: "controllers" },
+    base:       { k: "基站",   u: "个", pick: "bases" },
+    hmd:        { k: "头显",   u: "个", pick: "headsets" },
+    all:        { k: "追踪器", u: "个", pick: "trackers" }
+  };
+
+  function renderStats(all) {
+    var s = computeStats(all);
+    var meta = CAT_META[filter] || CAT_META.tracker;
+    var split = filter === "all";      // 「全部」时第二张卡拆成四项
+    var cards = [
+      { k: "已连接设备", v: String(s.count), u: "台", cls: "" },
+      { k: split ? "设备分类" : meta.k,
+        v: String(s[meta.pick]), u: meta.u, cls: "", split: split,
+        nums: [String(s.trackers), String(s.controllers), String(s.bases), String(s.headsets)] },
+      { k: "最低电量", v: s.min === null ? "--" : String(s.min),
+        u: s.min === null ? "" : "%", cls: (s.min !== null && s.min < LOW) ? " bad" : "" },
+      { k: "低电量", v: String(s.low), u: "台", cls: s.low > 0 ? " bad" : " good" }
+    ];
+    if (!statNodes) {
+      var BD = [["追踪器"], ["手柄"], ["基站"], ["头显"]];
+      statsEl.innerHTML = cards.map(function (c, i) {
+        return '<div class="stat"><div class="k"></div>' +
+          '<div class="v"><span class="num"></span><small></small></div>' +
+          (i === 1 ? '<div class="bd">' + BD.map(function (b) {
+            return '<span class="bi"><b></b><i>' + b[0] + '</i></span>';
+          }).join("") + '</div>' : '') +
+          '</div>';
+      }).join("");
+      statNodes = Array.prototype.map.call(statsEl.children, function (el) {
+        var bd = el.querySelector(".bd");
+        return { el: el, k: el.querySelector(".k"), num: el.querySelector(".num"),
+                 u: el.querySelector("small"),
+                 nums: bd ? Array.prototype.slice.call(bd.querySelectorAll("b")) : null };
+      });
+    }
+    cards.forEach(function (c, i) {
+      var n = statNodes[i];
+      setText(n.k, c.k);
+      setText(n.num, c.v);
+      setText(n.u, c.u);
+      if (n.nums && c.nums) {
+        for (var j = 0; j < n.nums.length; j++) setText(n.nums[j], c.nums[j]);
+      }
+      var cls = "stat" + c.cls + (c.split ? " split" : "");
+      if (n.el.className !== cls) n.el.className = cls;
+    });
+  }
+
+  function brandOf(d) {
+    // BLE 独立扫描到的基站（LHB-xxx，Valve 出品）也显示 VALVE 黄色 logo
+    if (d.ble_only) return "valve";
+    var s = ((d.model || "") + " " + (d.manufacturer || "")).toLowerCase();
+    if (s.indexOf("tundra") >= 0) return "tundra";
+    if (s.indexOf("valve") >= 0) return "valve";   // valve 头显/手柄（Index/Deckard 等）用 VALVE 标
+    if (s.indexOf("vive") >= 0 || s.indexOf("htc") >= 0) return "vive";
+    return "";
+  }
+
+  function statusText(d) {
+    if (d.is_base) {
+      // 基站顶部状态与电源控制区的状态保持一致：用真实电源状态（d.active），
+      // 而不是硬编码的“已通电”。active 为 null/undefined 时显示“状态未知”。
+      if (d.active === true) return "运行中";
+      if (d.active === false) return "休眠中";
+      return "状态未知";
+    }
+    if (d.battery_pct === null || d.battery_pct === undefined) {
+      return d.provides_battery === false ? "该设备不上报电量" : "电量未知";
+    }
+    if (d.charging) return "充电中";
+    if (d.status === "low") return "电量偏低";
+    if (d.status === "mid") return "电量一般";
+    return "状态良好";
+  }
+
+  /* SteamVR 的 null 占位头显对电量没意义，一律隐藏（统计与列表都用这份） */
+  var CLASS_ORDER = { 3: 0, 2: 1, 4: 2, 1: 3 };   // 追踪器 → 手柄 → 基站 → 头显
+
+  function visibleDevices(data) {
+    return (data.devices || []).filter(function (d) {
+      return !(d.class_raw === 1 && /null/i.test(d.model || ""));
+    }).sort(function (a, b) {
+      var oa = CLASS_ORDER[a.class_raw];
+      var ob = CLASS_ORDER[b.class_raw];
+      oa = (oa === undefined) ? 9 : oa;
+      ob = (ob === undefined) ? 9 : ob;
+      if (oa !== ob) return oa - ob;
+      return a.index - b.index;
+    });
+  }
+
+  function filteredList(all) {
+    return all.filter(function (d) {
+      if (filter === "tracker") return d.class_raw === 3;
+      if (filter === "controller") return d.class_raw === 2;
+      if (filter === "base") return d.class_raw === 4;
+      if (filter === "hmd") return d.class_raw === 1;
+      return true;
+    });
+  }
+
+  /* BLE 独立扫描到的基站，即使 SteamVR 没枚举也要单独列出来。
+     把 bleDevices 里「序列号不在 SteamVR 设备里」的基站追加到列表尾部，
+     和 SteamVR 已枚举的同名基站去重（SteamVR 那份信息更全，优先保留）。 */
+  function mergeBleDevices(all) {
+    if (!bleDevices.length) return all;
+    var seen = {};
+    all.forEach(function (d) {
+      var key = (d.serial || "").toUpperCase();
+      if (key) seen[key] = true;
+    });
+    var out = all.slice();
+    // 用 BLE 扫描结果给 SteamVR 已枚举的基站回填版本号（SteamVR 那份更全，优先保留，但缺 ver）
+    bleDevices.forEach(function (b) {
+      var key = (b.serial || "").toUpperCase();
+      var hit = out.find(function (d) {
+        return (d.serial || "").toUpperCase() === key;
+      });
+      if (hit && b.ver) hit.ver = b.ver;
+    });
+    var bleCount = 0;
+    bleDevices.forEach(function (b) {
+      var key = (b.serial || "").toUpperCase();
+      if (key && !seen[key]) {
+        seen[key] = true;
+        // BLE 独立基站的 index 是 1000+ 的内部值，显示编号时用连续的小序号，
+        // 避免出现 #1000 这种过长的编号，也和 SteamVR 基站的两位数编号统一
+        bleCount += 1;
+        b.display_index = bleCount;
+        out.push(b);
+      }
+    });
+    return out;
+  }
+
+  /* 只在电量真的变了才记一个点，否则曲线会被轮询灌满 */
+  function recordPoint(key, pct) {
+    var arr = history.get(key) || [];
+    if (pct !== null && pct !== undefined) {
+      if (lastPctMap.get(key) !== pct) {
+        arr.push(pct);
+        if (arr.length > 45) arr.shift();
+        history.set(key, arr);
+        lastPctMap.set(key, pct);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function sparkPoints(arr) {
+    var n = arr.length;
+    return arr.map(function (v, i) {
+      var x = (i / (n - 1)) * 100;
+      var y = 24 - (Math.max(0, Math.min(100, v)) / 100) * 22;
+      return x.toFixed(2) + "," + y.toFixed(2);
+    });
+  }
+
+  /* ---------- 卡片：先建骨架，之后只改数值（避免整块重建导致的闪烁） ---------- */
+  function skeleton(d) {
+    var art = document.createElement("article");
+    art.className = "card";
+    art.dataset.status = "unknown";
+    art.innerHTML =
+      '<div class="card-top"><span class="ident"><span class="idx"></span>' +
+        '<span class="motion">运动中</span></span>' +
+        '<span class="tag"></span></div>' +
+      '<div class="gaugewrap">' +
+        '<div class="gauge"><svg viewBox="0 0 100 100">' +
+          '<circle class="track" cx="50" cy="50" r="' + RING_R + '"/>' +
+          '<circle class="val" cx="50" cy="50" r="' + RING_R + '" ' +
+            'stroke-dasharray="' + RING_C.toFixed(2) + '" stroke-dashoffset="' + RING_C.toFixed(2) + '"/>' +
+        '</svg><div class="gv none"><b><span class="pnum">--</span>' +
+          '<span class="unit">%</span></b></div>' +
+        '<span class="baseicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" ' +
+          'stroke-linecap="round"><circle cx="12" cy="12" r="2.1"/>' +
+          '<path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6"/><path d="M15.8 8.2a5.4 5.4 0 0 1 0 7.6"/>' +
+          '<path d="M5.2 5.2a9.6 9.6 0 0 0 0 13.6"/><path d="M18.8 5.2a9.6 9.6 0 0 1 0 13.6"/>' +
+        '</svg></span></div>' +
+        '<div class="cardinfo"><h3 class="topname"></h3><p class="serial"></p>' +
+          '<span class="pstate"><span class="dot"></span><span class="ptxt">--</span></span>' +
+          '<span class="badge"><span class="dot"></span><span class="bt"></span></span></div>' +
+      '</div>' +
+      '<div class="meter"><span></span></div>' +
+      '<div class="subrow">' +
+        '<svg class="spark" viewBox="0 0 100 26" preserveAspectRatio="none">' +
+          '<polygon class="fill" points=""/><polyline points=""/></svg>' +
+        '<span class="powerctl">' +
+          '<button class="pbtn wake" type="button">' +
+            '<svg viewBox="0 0 24 24"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/></svg>' +
+            '唤醒</button>' +
+          '<button class="pbtn sleep" type="button">' +
+            '<svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="2"/></svg>' +
+            '休眠</button>' +
+        '</span>' +
+      '</div>' +
+      '<div class="foot"><span class="mfwrap"><span class="brandlogo"></span>' +
+        '<h3 class="devname"></h3><span class="mf"></span></span><span class="rm"></span></div>';
+    return {
+      el: art,
+      idx: art.querySelector(".idx"),
+      tag: art.querySelector(".tag"),
+      gauge: art.querySelector(".gauge"),
+      val: art.querySelector(".val"),
+      gv: art.querySelector(".gv"),
+      pnum: art.querySelector(".gv .pnum"),
+      h3: art.querySelector(".topname"),
+      devname: art.querySelector(".devname"),
+      serial: art.querySelector(".serial"),
+      badge: art.querySelector(".badge"),
+      bt: art.querySelector(".bt"),
+      meter: art.querySelector(".meter span"),
+      spark: art.querySelector(".spark"),
+      sparkFill: art.querySelector(".spark .fill"),
+      sparkLine: art.querySelector(".spark polyline"),
+      brand: art.querySelector(".brandlogo"),
+      mf: art.querySelector(".mf"),
+      rm: art.querySelector(".rm"),
+      powerctl: art.querySelector(".powerctl"),
+      pstate: art.querySelector(".pstate"),
+      pstateTxt: art.querySelector(".pstate .ptxt"),
+      pwake: art.querySelector(".pbtn.wake"),
+      psleep: art.querySelector(".pbtn.sleep")
+    };
+  }
+
+  function setText(node, txt) {
+    if (node.textContent !== txt) node.textContent = txt;
+  }
+
+  function updateCard(n, d, order) {
+    var pct = d.battery_pct;
+    var hasPct = (pct !== null && pct !== undefined);
+    var frac = hasPct ? Math.max(0, Math.min(1, pct / 100)) : 0;
+    var isBase = !!d.is_base;
+    var status = isBase ? "ok" : (d.status || "unknown");
+
+    if (n.el.dataset.status !== status) n.el.dataset.status = status;
+    // 基站卡片加 is-base，用于显示电源控制按钮
+    if (n.el.classList.contains("is-base") !== isBase) {
+      n.el.classList.toggle("is-base", isBase);
+    }
+
+    var gaugeClass = "gauge" + (isBase ? " is-base" : "") +
+      (isBase && !d.active ? " idle" : "");
+    if (n.gauge.className !== gaugeClass) n.gauge.className = gaugeClass;
+
+    setText(n.idx, "#" + String(d.display_index !== undefined ? d.display_index : d.index).padStart(2, "0"));
+    // 统一标签：所有卡片右上角只显示设备类型（追踪器/手柄/基站/头显），
+    // 基站蓝牙独立扫描到的追加「· 蓝牙」，版本号信息归厂商文字（底部 mf）显示，避免重复
+    var tagText;
+    if (isBase) {
+      tagText = "基站" + (d.ble_only ? " · 蓝牙" : "");
+    } else {
+      tagText = d.class_label || "设备";
+    }
+    setText(n.tag, tagText);
+    setText(n.h3, d.model || "未知设备");
+    setText(n.devname, d.model || "未知设备");
+    setText(n.serial, d.serial || "无序列号");
+    var moving = !!d.moving;
+    if (n.el.classList.contains("moving") !== moving) {
+      n.el.classList.toggle("moving", moving);
+    }
+    setText(n.bt, statusText(d));
+    setText(n.rm, isBase
+      ? (d.active === true ? "运作中" : (d.active === false ? "待机" : "状态未知"))
+      : (d.charging ? "充电中" : (hasPct ? "剩余 " + pct + "%" : "—")));
+    var brand = brandOf(d);
+    var brandClass = "brandlogo" + (brand ? " " + brand : "");
+    if (n.brand.className !== brandClass) n.brand.className = brandClass;
+    // 底部厂商文字统一显示：基站统一「Valve」（logo 已用 VALVE 标，文字用统一品牌名，
+    // 避免 SteamVR 上报的 "Valve Corporation" 与 BLE 的 "Valve" 不一致），
+    // 追踪器/手柄/头显显示 HTC / Tundra Labs 等厂商名
+    if (isBase) {
+      setText(n.mf, brand === "valve" ? "Valve" : (d.manufacturer || d.system || "Valve"));
+    } else {
+      setText(n.mf, d.manufacturer || d.system || "");
+    }
+
+    if (hasPct) {
+      if (!n.gv.classList.contains("has")) n.gv.className = "gv has";
+      setText(n.pnum, String(pct));
+    } else if (n.gv.classList.contains("has")) {
+      n.gv.className = "gv none";
+      setText(n.pnum, "--");
+    }
+
+    var offset = isBase
+      ? (d.active ? "0.00" : RING_C.toFixed(2))
+      : (hasPct ? (RING_C * (1 - frac)).toFixed(2) : RING_C.toFixed(2));
+    if (n.val.getAttribute("stroke-dashoffset") !== offset) {
+      n.val.setAttribute("stroke-dashoffset", offset);
+    }
+    n.meter.style.width = isBase ? "100%" : ((hasPct ? frac * 100 : 0) + "%");
+    // 基站没有电量曲线，这块高度由下方的电源按钮行（powerctl）补齐，
+    // 让绿条和底部白条都能和追踪器卡片对齐
+    var sparkVis = isBase ? "none" : "block";
+    if (n.spark.style.display !== sparkVis) n.spark.style.display = sparkVis;
+
+    if (recordPoint(d.serial || ("idx" + d.index), pct)) {
+      var arr = history.get(d.serial || ("idx" + d.index)) || [];
+      if (arr.length >= 2) {
+        var pts = sparkPoints(arr);
+        n.sparkLine.setAttribute("points", pts.join(" "));
+        n.sparkFill.setAttribute("points", "0,26 " + pts.join(" ") + " 100,26");
+      }
+    }
+
+    // 基站：电源控制（绑定 BLE 扫描到的地址，更新开关状态）
+    if (isBase) {
+      updatePower(n, d);
+    }
+  }
+
+  /* ---------- 基站电源控制 ---------- */
+  var lighthouseMap = new Map();   // 基站序列号/名称 -> {address, powered, version, err}
+  var bleDevices = [];             // BLE 独立扫描到的基站（转成伪设备对象，SteamVR 没枚举也能显示）
+  var powerBusy = new Set();       // 正在切换电源的基站地址
+
+  function updatePower(n, d) {
+    var key = (d.serial || d.model || "").toUpperCase();
+    var lh = lighthouseMap.get(key) || null;
+    var address = lh ? lh.address : null;
+    var pstate = n.pstate, ptxt = n.pstateTxt;
+    var pwake = n.pwake, psleep = n.psleep;
+
+    // 存地址到按钮，点击时用
+    pwake.dataset.addr = address || "";
+    psleep.dataset.addr = address || "";
+
+    if (!address) {
+      // 还没扫到这台基站的蓝牙：显示"未配对/未扫描"
+      pstate.className = "pstate err";
+      setText(ptxt, "待扫描");
+      pwake.disabled = psleep.disabled = true;
+      return;
+    }
+
+    if (powerBusy.has(address)) {
+      pstate.className = "pstate";
+      setText(ptxt, "切换中…");
+      pwake.classList.add("busy"); psleep.classList.add("busy");
+      pwake.disabled = psleep.disabled = true;
+      return;
+    }
+
+    pwake.classList.remove("busy"); psleep.classList.remove("busy");
+    pwake.disabled = psleep.disabled = false;
+
+    if (lh && lh.err) {
+      pstate.className = "pstate err";
+      setText(ptxt, "连接失败");
+      return;
+    }
+
+    var on = lh ? lh.powered : null;
+    if (on === null || on === undefined) {
+      pstate.className = "pstate";
+      setText(ptxt, "状态未知");
+    } else if (on) {
+      pstate.className = "pstate on";
+      setText(ptxt, "运行中");
+    } else {
+      pstate.className = "pstate off";
+      setText(ptxt, "休眠中");
+    }
+  }
+
+  function refreshLighthouses() {
+    fetch("/api/lighthouse?action=scan", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (data) {
+        if (!data.ok || !data.lighthouses) return;
+        var map = new Map();
+        var ble = [];
+        data.lighthouses.forEach(function (lh, i) {
+          var key = (lh.name || "").toUpperCase();
+          if (key) map.set(key, {
+            address: lh.address, powered: lh.powered,
+            version: lh.version, err: lh.error || null
+          });
+          // 转成伪设备对象：即使 SteamVR 没枚举，也能作为基站卡片显示
+          ble.push({
+            index: 1000 + i,
+            class_raw: 4,
+            class_label: "基站",
+            ver: lh.version === 1 ? "1.0" : "2.0",
+            model: "基站 " + (lh.version === 1 ? "1.0" : "2.0"),
+            serial: lh.name || ("LHB-" + (lh.address || "").replace(/:/g, "")),
+            manufacturer: "Valve",
+            system: "lighthouse",
+            battery_pct: null,
+            charging: false,
+            provides_battery: false,
+            status: "unknown",
+            speed: 0,
+            angular_speed: 0,
+            is_base: true,
+            ble_only: true,
+            powered: lh.powered === true,   // 真实电源状态（true=运行 / false=休眠 / null=未知）
+            active: lh.powered,             // 与电源状态一致，null 表示未知（前端显示“状态未知”）
+            activity: null
+          });
+        });
+        lighthouseMap = map;
+        bleDevices = ble;
+        // 重新渲染：BLE 基站可能新增/消失，需要整体刷新列表。
+        // 即使 SteamVR 没运行（lastData 为空或 ok=false），只要蓝牙扫到基站也要显示出来。
+        if (lastData) {
+          render(lastData);
+        } else if (ble.length) {
+          // SteamVR 完全没数据，但蓝牙扫到了基站：用一个最小数据对象驱动渲染
+          render({
+            ok: false, ts: Date.now(), mock: false,
+            steamvr: { running: false, runtime_installed: true, error: null },
+            devices: [], summary: null
+          });
+        }
+      })
+      .catch(function () { /* 忽略：没有 BLE 或后端不支持时保持原样 */ });
+  }
+
+  function powerAction(addr, wake) {
+    if (!addr) return;
+    powerBusy.add(addr);
+    fetch("/api/lighthouse?action=" + (wake ? "power-on" : "power-off") +
+          "&address=" + encodeURIComponent(addr), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (data) {
+        // 直接回填本台的状态
+        if (data && data.ok) {
+          var powered = data.powered;
+          lighthouseMap.forEach(function (lh, key) {
+            if (lh.address === addr) lh.powered = powered;
+          });
+          // 同步 BLE 伪设备对象的 active，让「运作中/待机」和环也实时变
+          bleDevices.forEach(function (b) {
+            var key = (b.serial || "").toUpperCase();
+            var lh = lighthouseMap.get(key);
+            if (lh && lh.address === addr) b.active = powered === true;
+          });
+        }
+      })
+      .catch(function () { /* 忽略 */ })
+      .finally(function () {
+        powerBusy.delete(addr);
+        if (lastData) render(lastData);   // 重新渲染，回填最新的电源状态
+      });
+  }
+
+  function renderGrid(data, list) {
+    var keys = new Set();
+    list.forEach(function (d, i) {
+      var key = d.serial || ("idx" + d.index);
+      keys.add(key);
+      var n = cardMap.get(key);
+      if (!n) {
+        n = skeleton(d);
+        cardMap.set(key, n);
+        n.el.classList.add("is-new");
+        setTimeout(function () { n.el.classList.remove("is-new"); }, 700);
+      }
+      updateCard(n, d, i);
+      var cursor = grid.children[i];
+      if (cursor !== n.el) grid.insertBefore(n.el, cursor || null);
+    });
+
+    cardMap.forEach(function (n, key) {
+      if (!keys.has(key)) {
+        n.el.remove();
+        cardMap.delete(key);
+        history.delete(key);
+        lastPctMap.delete(key);
+      }
+    });
+
+    var empty = $("emptyBox");
+    if (!list.length) {
+      if (!empty) {
+        empty = document.createElement("div");
+        empty.id = "emptyBox";
+        empty.className = "empty";
+        grid.appendChild(empty);
+      }
+      var emptyText = {
+        tracker:    ["没有检测到追踪器", "确认追踪器已开机（指示灯常亮）", "确认 dongle 已插好并在 SteamVR 中配对"],
+        controller: ["没有检测到手柄", "确认手柄已开机", "确认手柄已在 SteamVR 中配对并握手"],
+        base:       ["没有检测到基站", "确认基站已接通电源", "确认电脑蓝牙已开启、基站处于蓝牙范围内"],
+        hmd:        ["没有检测到头显", "确认头显已开机", "确认头显已在 SteamVR 中连接"],
+        all:        ["没有检测到设备", "确认追踪器 / 手柄 / 头显已开机", "确认设备已在 SteamVR 中配对"]
+      }[filter] || ["没有检测到设备", "确认设备已开机", "确认设备已在 SteamVR 中配对"];
+      var msg;
+      if (filter === "base") {
+        // 基站独立于 SteamVR：通过蓝牙直接扫描，不依赖 SteamVR 枚举
+        msg = '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.6"><rect x="4" y="3" width="16" height="18" rx="4"/><circle cx="12" cy="10.5" r="2.6"/><path d="M9 17h6"/></svg>' +
+          '<h4>' + emptyText[0] + '</h4>' +
+          '<p>基站通过蓝牙直接扫描，无需 SteamVR 枚举。</p>' +
+          '<ol><li>' + emptyText[1] + '</li><li>' + emptyText[2] + '</li><li>稍候会自动重新扫描，或点右上角「刷新」</li></ol>';
+      } else if (data.ok) {
+        msg = '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.6"><rect x="4" y="3" width="16" height="18" rx="4"/><circle cx="12" cy="10.5" r="2.6"/><path d="M9 17h6"/></svg>' +
+          '<h4>' + emptyText[0] + '</h4>' +
+          '<p>设备已连接但当前筛选下为空，也可能是设备还没连上 SteamVR。</p>' +
+          '<ol><li>' + emptyText[1] + '</li><li>' + emptyText[2] + '</li><li>SteamVR 中能看到设备后再点刷新</li></ol>';
+      } else {
+        msg = '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.6"><path d="M12 3l9 16H3L12 3z"/><path d="M12 9v5m0 3h.01"/></svg>' +
+          '<h4>' + esc((data.steamvr && data.steamvr.error) || "SteamVR 未就绪") + '</h4>' +
+          '<p>启动 SteamVR 后点击「刷新」重新连接。</p>';
+      }
+      if (empty.dataset.msg !== msg) {
+        empty.innerHTML = msg;
+        empty.dataset.msg = msg;
+      }
+    } else if (empty) {
+      empty.remove();
+    }
+  }
+
+  function renderStatus(all, data) {
+    var el = $("status"), txt = $("statusText");
+    el.className = "pill";
+    if (!data.ok) {
+      var sv = data.steamvr || {};
+      txt.textContent = sv.runtime_installed === false ? "未安装 SteamVR" : "SteamVR 未连接";
+      el.classList.add("err");
+      return;
+    }
+    var s = computeStats(all);
+    txt.textContent = "已连接 · " + s.count + " 台设备" + (data.mock ? "（演示）" : "");
+    el.classList.add(s.low > 0 ? "warn" : "ok");
+  }
+
+  function render(data) {
+    lastData = data;
+    var all = mergeBleDevices(visibleDevices(data));
+    var list = filteredList(all);
+    renderBanner(data);          // 告警始终基于全部设备
+    renderStats(all);
+    renderGrid(data, list);
+    renderStatus(all, data);     // 连接台数始终是设备总数，不随筛选变
+    var d = new Date(data.ts || Date.now());
+    $("stamp").textContent = "更新于 " + d.toLocaleTimeString("zh-CN", { hour12: false });
+    $("footnote").textContent = data.mock ? "演示数据模式（--mock）" : "电量低于 " + LOW + "% 会标红提示";
+    syncAnchor();                // 面板开着时，跟着齿轮的新位置走
+  }
+
+  function esc(s) {
+    return String(s === null || s === undefined ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  /* ----------------------------- 数据抓取 ---------------------------- */
+  function poll(force) {
+    var url = "/api/devices" + (force ? "?force=1" : "");
+    fetch(url, { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (data) {
+        render(data);
+      })
+      .catch(function () {
+        // 连不上本地服务：显示「未连接」状态，不再切演示数据。
+        render({ ok: false, ts: Date.now(), mock: false,
+                 steamvr: { running: false, runtime_installed: true,
+                            error: "无法连接本地服务" },
+                 devices: [], summary: null });
+      })
+      .finally(function () {
+        var btn = $("refresh");
+        btn.classList.remove("spin");
+      });
+  }
+
+  function restart() {
+    if (timer) clearInterval(timer);
+    timer = rate > 0 ? setInterval(poll, rate) : null;
+  }
+
+  /* ----------------------------- 交互 -------------------------------- */
+  $("refresh").addEventListener("click", function () {
+    this.classList.add("spin");
+    lastFlash = 0;
+    poll(true);
+  });
+
+  // 基站电源按钮：事件委托（卡片是动态创建/更新的）
+  grid.addEventListener("click", function (e) {
+    var btn = e.target.closest(".pbtn");
+    if (!btn || btn.disabled) return;
+    var addr = btn.dataset.addr;
+    if (!addr) { refreshLighthouses(); return; }  // 还没扫到地址就触发一次扫描
+    powerAction(addr, btn.classList.contains("wake"));
+  });
+
+  // 把当前 rate / filter 同步到按钮状态（含记忆值复原）
+  function syncControls() {
+    Array.prototype.forEach.call(document.querySelectorAll("#rate button"), function (b) {
+      b.setAttribute("aria-pressed", String(parseInt(b.dataset.rate, 10) === rate));
+    });
+    Array.prototype.forEach.call(document.querySelectorAll(".chip"), function (b) {
+      b.setAttribute("aria-pressed", String(b.dataset.filter === filter));
+    });
+    // 一键休眠按钮只在「基站」筛选时显示
+    var fb = document.querySelector(".filterbar");
+    if (fb) fb.classList.toggle("show-sleep-all", filter === "base");
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("#rate button"), function (b) {
+    b.addEventListener("click", function () {
+      rate = parseInt(b.dataset.rate, 10);
+      try { localStorage.setItem("tb_rate", String(rate)); } catch (e) {}
+      syncControls();
+      restart();
+    });
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll(".chip"), function (b) {
+    b.addEventListener("click", function () {
+      filter = b.dataset.filter;
+      syncControls();
+      if (lastData) {
+        var all = visibleDevices(lastData);
+        var list = filteredList(all);
+        renderStats(all);
+        renderGrid(lastData, list);
+      }
+    });
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+      var m = document.getElementById("settingsMask");
+      if (m && !m.hidden) { closeSheet(); return; }
+    }
+    if (e.key === "r" || e.key === "R") { $("refresh").click(); }
+  });
+
+  // 一键唤醒 / 一键休眠全部基站（共用一套逻辑，wake 决定动作与文案）
+  var WAKE_SVG = '<svg viewBox="0 0 24 24"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/></svg>';
+  var SLEEP_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="2"/></svg>';
+
+  function bindAllPower(btn, wake) {
+    var verb = wake ? "唤醒" : "休眠";
+    var act = wake ? "power-on-all" : "power-off-all";
+    var svg = wake ? WAKE_SVG : SLEEP_SVG;
+    btn.addEventListener("click", function () {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      btn.classList.add("busy");
+      btn.innerHTML = svg + verb + "中…";
+      fetch("/api/lighthouse?action=" + act, { cache: "no-store" })
+        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .then(function (data) {
+          if (data && data.ok) {
+            btn.innerHTML = svg + "已" + verb + " " + (data.succeeded || 0) + " 台";
+          } else {
+            btn.innerHTML = svg + verb + "失败";
+          }
+          refreshLighthouses();
+          setTimeout(function () {
+            btn.disabled = false;
+            btn.classList.remove("busy");
+            btn.innerHTML = svg + "一键" + verb;
+          }, 2500);
+        })
+        .catch(function () {
+          btn.innerHTML = svg + verb + "失败";
+          setTimeout(function () {
+            btn.disabled = false;
+            btn.classList.remove("busy");
+            btn.innerHTML = svg + "一键" + verb;
+          }, 2000);
+        });
+    });
+  }
+  bindAllPower($("wakeAll"), true);
+  bindAllPower($("sleepAll"), false);
+
+  // 首屏：先显示一个空态骨架，等首次 poll 拉到真实数据再填充。
+  render({ ok: false, ts: Date.now(), mock: false,
+           steamvr: { running: false, runtime_installed: true, error: "正在连接…" },
+           devices: [], summary: null });
+  syncControls();
+  poll(true);
+  restart();
+
+  // 基站蓝牙扫描：首次加载 + 每隔一段时间刷新。
+  // BLE 扫描完全独立于 SteamVR——只要服务在线就能扫到并控制基站，
+  // 所以即使 SteamVR 没运行也要扫描。
+  var lighthouseScan = function () {
+    try { refreshLighthouses(); } catch (e) {}
+  };
+  setTimeout(lighthouseScan, 800);
+  setInterval(lighthouseScan, 12000);
+
+  // 心跳：无论刷新是否暂停都保持，桌面端靠它判断窗口是否还开着（关窗即退出）
+  setInterval(function () {
+    try { fetch("/api/ping", { cache: "no-store" }).catch(function () {}); } catch (e) {}
+  }, 5000);
+
+  /* ---------- 设置面板 ---------- */
+  var mask = $("settingsMask"), sheet = $("settingsSheet");
+  var headToggle = $("headlessToggle"), followToggle = $("followToggle");
+  var baseOnAppToggle = $("baseOnAppToggle"), baseFollowToggle = $("baseFollowToggle");
+  var rowHeadless = $("rowHeadless"), rowFollow = $("rowFollow");
+  var rowBaseOnApp = $("rowBaseOnApp"), rowBaseFollow = $("rowBaseFollow");
+  var stVr = $("stVr"), stHmd = $("stHmd"), stDaemon = $("stDaemon");
+  var sheetTip = $("sheetTip"), sheetTipDefault = sheetTip.textContent;
+  var settingsTimer = null;
+  var anchorX = -1, anchorY = -1;   // 齿轮上次摆位时的坐标，用来发现它挪了
+
+  function applySettings(st) {
+    var ok = !!st && st.ok !== false;
+    if (!ok) {
+      sheet.classList.toggle("disabled", true);
+      stVr.textContent = "不可用";
+      stHmd.textContent = "--";
+      stDaemon.textContent = "--";
+      sheetTip.textContent = sheetTipDefault;
+      return;
+    }
+    sheet.classList.toggle("disabled", false);
+    headToggle.checked = !!st.headless;
+    followToggle.checked = !!st.daemon;
+    baseOnAppToggle.checked = !!st.base_on_app;
+    baseFollowToggle.checked = !!st.base_follow;
+    rowHeadless.classList.toggle("busy", !!st.headless_busy);
+    stVr.textContent = st.steamvr ? "运行中" : "未运行";
+    stHmd.textContent = st.hmd ? "已接入" : (st.steamvr ? "未接入 · 空头显" : "未接入");
+    stDaemon.textContent = st.daemon
+      ? (st.autostart ? "守候中 · 开机自启" : "守候中") : "已关闭";
+    sheetTip.textContent = st.headless_busy
+      ? "正在以空头显方式启动 SteamVR，约十几秒后设备才会枚举出来…"
+      : (st.runtime_installed === false
+        ? "没有检测到 SteamVR 运行时，装好 SteamVR 之后这两个开关才有意义。"
+        : sheetTipDefault);
+  }
+
+  function loadSettings() {
+    fetch("/api/settings", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (st) { applySettings(st); })
+      .catch(function () { applySettings({ ok: false }); });
+  }
+
+  function act(name) {
+    return fetch("/api/settings?action=" + name, { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(applySettings)
+      .catch(function () { loadSettings(); });
+  }
+
+  headToggle.addEventListener("change", function () {
+    var want = headToggle.checked;
+    try { localStorage.setItem("tb_headless", want ? "1" : "0"); } catch (e) {}
+    rowHeadless.classList.add("busy");
+    act(want ? "headless-on" : "headless-off").then(function () {
+      if (want) setTimeout(loadSettings, 1500);   // 拉起 SteamVR 要几秒，随后再确认
+    }).catch(function () {
+      loadSettings();
+    });
+  });
+
+  followToggle.addEventListener("change", function () {
+    var want = followToggle.checked;
+    try { localStorage.setItem("tb_follow", want ? "1" : "0"); } catch (e) {}
+    rowFollow.classList.add("busy");
+    act(want ? "follow-on" : "follow-off").then(function () {
+      rowFollow.classList.remove("busy");
+    }).catch(function () {
+      loadSettings();
+      rowFollow.classList.remove("busy");
+    });
+  });
+
+  baseOnAppToggle.addEventListener("change", function () {
+    var want = baseOnAppToggle.checked;
+    act(want ? "base-on-app-on" : "base-on-app-off").catch(function () {
+      loadSettings();
+    });
+  });
+
+  baseFollowToggle.addEventListener("change", function () {
+    var want = baseFollowToggle.checked;
+    act(want ? "base-follow-on" : "base-follow-off").then(function () {
+      syncBaseFollow();   // 顶部快捷开关同步
+    }).catch(function () {
+      loadSettings();
+    });
+  });
+
+  function openSheet() {
+    mask.hidden = false;
+    sheet.style.transition = "none";                 // 摆位这一步不要做过渡
+    placeSheet();
+    void sheet.offsetWidth;                          // 强制回流，把初始位置锁死
+    sheet.style.transition = "";
+    requestAnimationFrame(function () { mask.classList.add("in"); });
+    settingsBtn.setAttribute("aria-expanded", "true");
+    loadSettings();
+    if (!settingsTimer) settingsTimer = setInterval(loadSettings, 2500);
+  }
+
+  function closeSheet() {
+    mask.classList.remove("in");
+    settingsBtn.setAttribute("aria-expanded", "false");
+    if (settingsTimer) { clearInterval(settingsTimer); settingsTimer = null; }
+    setTimeout(function () {
+      if (!mask.classList.contains("in")) mask.hidden = true;
+    }, 300);
+  }
+
+  /* 把面板贴到齿轮按钮下面：右缘跟齿轮右缘齐平、间距 10px；
+     下方放不下就翻到齿轮上方，上下都挤就贴着空间更大的一侧并限高滚动；
+     --ox/--oy 交出齿轮中心的相对坐标，作为缩放入场的原点 */
+  function placeSheet() {
+    var b = settingsBtn.getBoundingClientRect();
+    var vw = document.documentElement.clientWidth;
+    var vh = document.documentElement.clientHeight;
+    var gap = 10, edge = 12;
+
+    var w = Math.min(396, vw - edge * 2);
+    sheet.style.width = w + "px";
+    sheet.style.maxHeight = "none";                  // 先量自然高度
+    var natural = sheet.offsetHeight;
+
+    var left = b.right - w;                          // 右缘跟齿轮右缘对齐
+    left = Math.max(edge, Math.min(left, vw - w - edge));
+
+    var roomBelow = vh - edge - (b.bottom + gap);
+    var roomAbove = b.top - gap - edge;
+    var below = roomBelow >= natural || roomBelow >= roomAbove;
+    var h = Math.min(natural, Math.max(160, below ? roomBelow : roomAbove));
+    if (h < natural) sheet.style.maxHeight = h + "px";
+    else sheet.style.maxHeight = Math.min(natural, vh - edge * 2) + "px";
+
+    var top = below ? b.bottom + gap : b.top - gap - h;
+    top = Math.max(edge, Math.min(top, vh - edge - h));
+
+    sheet.style.left = Math.round(left) + "px";
+    sheet.style.top = Math.round(top) + "px";
+    sheet.style.setProperty("--ox", Math.round(b.left + b.width / 2 - left) + "px");
+    sheet.style.setProperty("--oy", Math.round(b.top + b.height / 2 - top) + "px");
+    anchorX = b.left; anchorY = b.top;
+  }
+
+  /* 顶栏状态文字一变（连接中 → 已连接 · N 台设备）齿轮就会横向挪位，
+     面板跟着挪一点，始终贴着它。挪动走 left/top 过渡，看着是滑过去而不是跳 */
+  function syncAnchor() {
+    if (!mask || mask.hidden) return;
+    var b = settingsBtn.getBoundingClientRect();
+    if (Math.abs(b.left - anchorX) < 1.5 && Math.abs(b.top - anchorY) < 1.5) return;
+    placeSheet();
+  }
+
+  var settingsBtn = $("settingsBtn");
+  settingsBtn.addEventListener("click", openSheet);
+  $("sheetClose").addEventListener("click", closeSheet);
+  mask.addEventListener("click", function (e) { if (e.target === mask) closeSheet(); });
+  addEventListener("resize", function () {
+    if (!mask.hidden) placeSheet();
+  });
+  addEventListener("scroll", function () {          // 齿轮被滚出视野就别留个飘着的面板
+    if (!mask.hidden) closeSheet();
+  }, { passive: true });
+
+  loadSettings();   // 预取一次，点开面板时不会空一下
+  if (location.hash === "#settings") openSheet();   // 方便直接开到设置（调试/深链）
+
+  // 窗口关闭时通知后端立即退出（进而休眠基站），不用等心跳超时
+  addEventListener("beforeunload", function () {
+    try { navigator.sendBeacon("/api/quit"); } catch (e) {}
+  });
+
+})();
+</script>
+</body>
+</html>

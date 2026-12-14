@@ -1,0 +1,34 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.venv/
+venv/
+*.egg-info/
+
+# ---- PyInstaller 构建产物 ----
+build/
+dist/
+installer/build/
+installer/dist/
+installer/payload/
+*.spec.bak
+
+# ---- 发布包（走 GitHub Release，不进仓库）----
+release/
+*.exe
+
+# ---- 运行时产物 ----
+base_state.json
+*.log
+last_run.log
+
+# ---- 编辑器 / 临时文件 ----
+*.miora
+Q
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+shots/ 
