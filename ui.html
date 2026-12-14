@@ -70,7 +70,7 @@
     display:flex;flex-direction:column}
 
   /* ---------- header ---------- */
-  header{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap}
+  header{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
   .brand{display:flex;align-items:center;gap:13px}
   .logo{
     width:46px;height:46px;border-radius:13px;display:grid;place-items:center;
@@ -457,7 +457,6 @@
 <body>
 <div class="wrap">
   <header>
-    <span class="pill" id="status"><span class="dot"></span><span id="statusText">连接中…</span></span>
     <div class="brand">
       <span class="logo" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7">
@@ -472,6 +471,7 @@
       </div>
     </div>
     <div class="tools">
+      <span class="pill" id="status"><span class="dot"></span><span id="statusText">连接中…</span></span>
       <button class="btn" id="refresh" title="立即刷新 (R)">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
           <path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/>
