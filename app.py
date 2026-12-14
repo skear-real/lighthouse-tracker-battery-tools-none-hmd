@@ -982,14 +982,88 @@ def vr_paths() -> dict:
         return {}
 
 
+def _registry_steam_roots() -> list[Path]:
+    """从注册表读 Steam 安装目录。HKCU\\SteamPath 最准，HKLM 两种视图兜底。"""
+    roots: list[Path] = []
+    if sys.platform != "win32":
+        return roots
+    try:
+        import winreg
+    except Exception:
+        return roots
+    probes = (
+        (winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam", "SteamPath"),
+        (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath"),
+        (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Valve\Steam", "InstallPath"),
+    )
+    for hive, key, value in probes:
+        try:
+            with winreg.OpenKey(hive, key) as handle:
+                raw = winreg.QueryValueEx(handle, value)[0]
+        except OSError:
+            continue
+        if not raw:
+            continue
+        # SteamPath 有时写成正斜杠（C:/Steam），统一成反斜杠再判断
+        root = Path(str(raw).replace("/", "\\"))
+        if root.is_dir() and root not in roots:
+            roots.append(root)
+    return roots
+
+
+def _steamvr_in_steam_root(steam_root: Path) -> Path | None:
+    """在一个 Steam 根目录及其所有库目录里找 SteamVR。"""
+    libs: list[Path] = [steam_root]
+    try:
+        text = (steam_root / "steamapps" / "libraryfolders.vdf").read_text(
+            encoding="utf-8", errors="ignore"
+        )
+    except Exception:
+        text = ""
+    if text:
+        # 新旧两种 VDF 写法里，库路径都是一个带盘符的引号字符串；
+        # 直接切引号取候选，比解析 VDF 结构稳，也不怕格式变动。
+        for token in text.split('"'):
+            token = token.strip()
+            if len(token) > 2 and token[1] == ":" and token[2] in "\\/":
+                lib = Path(token.replace("\\\\", "\\"))
+                if lib.is_dir() and lib not in libs:
+                    libs.append(lib)
+    for lib in libs:
+        cand = lib / "steamapps" / "common" / "SteamVR"
+        if (cand / "bin").is_dir():
+            return cand
+    return None
+
+
+_runtime_dir_cache: Path | None = None
+
+
 def vr_runtime_dir() -> Path | None:
+    global _runtime_dir_cache
+    if _runtime_dir_cache is not None:
+        return _runtime_dir_cache
+
+    # 1. SteamVR 自己写的 openvrpaths.vrpath 最可靠，优先用
     for rt in vr_paths().get("runtime") or []:
         if (Path(rt) / "bin").is_dir():
-            return Path(rt)
-    for guess in (r"D:\Steam\steamapps\common\SteamVR",
-                  r"C:\Program Files (x86)\Steam\steamapps\common\SteamVR"):
-        if Path(guess).is_dir():
-            return Path(guess)
+            _runtime_dir_cache = Path(rt)
+            return _runtime_dir_cache
+
+    # 2. 注册表拿 Steam 安装目录，再扫它的所有库目录（装在别的盘也能找到）
+    for root in _registry_steam_roots():
+        found = _steamvr_in_steam_root(root)
+        if found:
+            _runtime_dir_cache = found
+            return found
+
+    # 3. 最后兜底：Steam 默认安装位置
+    for guess in (r"C:\Program Files (x86)\Steam", r"C:\Program Files\Steam"):
+        found = _steamvr_in_steam_root(Path(guess))
+        if found:
+            _runtime_dir_cache = found
+            return found
+
     return None
 
 
