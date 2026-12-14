@@ -9,7 +9,9 @@ venv/
 
 # ---- PyInstaller 构建产物 ----
 build/
+build_tmp/
 dist/
+dist_build/
 installer/build/
 installer/dist/
 installer/payload/
