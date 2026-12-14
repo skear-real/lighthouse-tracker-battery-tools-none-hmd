@@ -11,11 +11,18 @@ venv/
 build/
 build_tmp/
 build_t2/
+build_t3/
+build_t4/
 dist/
 dist_build/
 dist_b2/
 installer/build/
+installer/build_t3/
+installer/build_t4/
 installer/dist/
+installer/dist_b2/
+installer/dist_b3/
+installer/dist_b4/
 installer/payload/
 *.spec.bak
 

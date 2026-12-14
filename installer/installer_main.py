@@ -1,176 +1,584 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""安装器 GUI 入口 —— 双击运行，用 Windows 原生对话框做安装向导（不依赖 tkinter）。"""
+"""安装向导 GUI —— 纯 ctypes 直调 user32 的原生窗口（不依赖 tkinter）。
+
+界面（单窗口，不用连点消息框）：
+
+    ┌────────────────────────────────────────────────┐
+    │  安装 Tracker Battery Tools  1.1.0              │
+    │  实时监控 SteamVR 追踪器电量，并可管理基站电源     │
+    │                                                │
+    │  安装位置： [ C:\\Users\\…\\TrackerBattery ] [浏览…] │
+    │                                                │
+    │  ☑ 创建桌面快捷方式                             │
+    │  ☑ 创建开始菜单快捷方式                          │
+    │                                                │
+    │  [■■■■■■■■■■■■□□□□□□□□□□]                      │
+    │  正在写入主程序…                                │
+    │                          [ 取消 ]  [ 安装 ]     │
+    └────────────────────────────────────────────────┘
+
+历史坑：旧版用 `SHBrowseForFolderW` 却没声明 restype，ctypes 默认按 32 位
+`c_long` 返回，64 位下 PIDL 指针被截断，`SHGetPathFromIDListW` 必然失败，
+表现为「选完目录却直接取消安装」。本文件所有 API 都显式声明了 argtypes/restype。
+"""
+from __future__ import annotations
+
 import ctypes
-from ctypes import wintypes
+import os
+import subprocess
+import sys
 import threading
+import traceback
+import winreg
+from ctypes import wintypes
 from pathlib import Path
 
-from setup import (APP_NAME, APP_VERSION, run_install)
+from setup import APP_EXE, APP_NAME, APP_VERSION, run_install
+
+# ------------------------------------------------------------------ Win32 基础
+user32 = ctypes.WinDLL("user32", use_last_error=True)
+gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
+shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+comctl32 = ctypes.WinDLL("comctl32", use_last_error=True)
+ole32 = ctypes.WinDLL("ole32", use_last_error=True)
+
+WNDPROC = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, wintypes.HWND, wintypes.UINT,
+                             wintypes.WPARAM, wintypes.LPARAM)
+
+LRESULT = ctypes.c_ssize_t
 
 
-# ---------------------------------------------------------------- Windows 对话框
-def _msgbox(text: str, title: str, flags: int = 0x40) -> int:
-    """弹消息框。flags 默认 MB_ICONINFORMATION。返回点击结果。"""
-    return ctypes.windll.user32.MessageBoxW(None, text, title, flags)
+def _sig(dll, name, restype, *argtypes):
+    """显式声明签名。不声明的话 64 位下 HWND/指针会被截断成 32 位。"""
+    fn = getattr(dll, name)
+    fn.restype = restype
+    fn.argtypes = list(argtypes)
+    return fn
 
 
-def _ask_dir(initial: str) -> str | None:
-    """用 Windows 原生「浏览文件夹」对话框选目录（ctypes + SHBrowseForFolder，零依赖）。
-    取消返回 None。"""
-    import ctypes
-    from ctypes import wintypes
+# --- user32
+RegisterClassExW = _sig(user32, "RegisterClassExW", ctypes.c_ushort,
+                        ctypes.c_void_p)
+CreateWindowExW = _sig(user32, "CreateWindowExW", wintypes.HWND,
+                       wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR,
+                       wintypes.DWORD, ctypes.c_int, ctypes.c_int,
+                       ctypes.c_int, ctypes.c_int, wintypes.HWND,
+                       wintypes.HMENU, wintypes.HINSTANCE, ctypes.c_void_p)
+DefWindowProcW = _sig(user32, "DefWindowProcW", LRESULT,
+                      wintypes.HWND, wintypes.UINT, wintypes.WPARAM,
+                      wintypes.LPARAM)
+SendMessageW = _sig(user32, "SendMessageW", LRESULT,
+                    wintypes.HWND, wintypes.UINT, wintypes.WPARAM,
+                    wintypes.LPARAM)
+PostMessageW = _sig(user32, "PostMessageW", wintypes.BOOL,
+                    wintypes.HWND, wintypes.UINT, wintypes.WPARAM,
+                    wintypes.LPARAM)
+SetWindowTextW = _sig(user32, "SetWindowTextW", wintypes.BOOL,
+                      wintypes.HWND, wintypes.LPCWSTR)
+GetWindowTextW = _sig(user32, "GetWindowTextW", ctypes.c_int,
+                      wintypes.HWND, wintypes.LPWSTR, ctypes.c_int)
+EnableWindow = _sig(user32, "EnableWindow", wintypes.BOOL,
+                    wintypes.HWND, wintypes.BOOL)
+DestroyWindow = _sig(user32, "DestroyWindow", wintypes.BOOL, wintypes.HWND)
+ShowWindow = _sig(user32, "ShowWindow", wintypes.BOOL, wintypes.HWND,
+                  ctypes.c_int)
+SetForegroundWindow = _sig(user32, "SetForegroundWindow", wintypes.BOOL,
+                           wintypes.HWND)
+AdjustWindowRectEx = _sig(user32, "AdjustWindowRectEx", wintypes.BOOL,
+                          ctypes.POINTER(wintypes.RECT), wintypes.DWORD,
+                          wintypes.BOOL, wintypes.DWORD)
+GetSystemMetrics = _sig(user32, "GetSystemMetrics", ctypes.c_int, ctypes.c_int)
+GetSysColorBrush = _sig(user32, "GetSysColorBrush", wintypes.HBRUSH,
+                        ctypes.c_int)
+LoadImageW = _sig(user32, "LoadImageW", wintypes.HANDLE,
+                  wintypes.HINSTANCE, wintypes.LPCWSTR, wintypes.UINT,
+                  ctypes.c_int, ctypes.c_int, wintypes.UINT)
+LoadCursorW = _sig(user32, "LoadCursorW", wintypes.HANDLE,
+                   wintypes.HINSTANCE, ctypes.c_void_p)
+MessageBoxW = _sig(user32, "MessageBoxW", ctypes.c_int,
+                   wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR,
+                   wintypes.UINT)
+GetMessageW = _sig(user32, "GetMessageW", ctypes.c_int,
+                   ctypes.POINTER(wintypes.MSG), wintypes.HWND,
+                   wintypes.UINT, wintypes.UINT)
+TranslateMessage = _sig(user32, "TranslateMessage", wintypes.BOOL,
+                        ctypes.POINTER(wintypes.MSG))
+DispatchMessageW = _sig(user32, "DispatchMessageW", LRESULT,
+                        ctypes.POINTER(wintypes.MSG))
+PostQuitMessage = _sig(user32, "PostQuitMessage", None, ctypes.c_int)
+SetProcessDPIAware = _sig(user32, "SetProcessDPIAware", wintypes.BOOL)
+GetModuleHandleW = _sig(ctypes.windll.kernel32, "GetModuleHandleW",
+                        wintypes.HMODULE, wintypes.LPCWSTR)
 
-    shell32 = ctypes.windll.shell32
-    ole32 = ctypes.windll.ole32
-    user32 = ctypes.windll.user32
+# --- gdi32
+CreateFontW = _sig(gdi32, "CreateFontW", wintypes.HANDLE,
+                   ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                   ctypes.c_int, wintypes.DWORD, wintypes.DWORD,
+                   wintypes.DWORD, wintypes.DWORD, wintypes.DWORD,
+                   wintypes.DWORD, wintypes.DWORD, wintypes.DWORD,
+                   wintypes.LPCWSTR)
+SetBkMode = _sig(gdi32, "SetBkMode", ctypes.c_int, wintypes.HDC, ctypes.c_int)
 
-    # BFFM 回调：让对话框初始定位到 initial 目录
-    BFFM_SETSELECTIONW = 0x0400 + 102  # BFFM_SETSELECTIONW
-    _callback = ctypes.WINFUNCTYPE(
-        ctypes.c_int, wintypes.HWND, wintypes.UINT, wintypes.LPARAM, wintypes.LPARAM)
+# --- comctl32
+InitCommonControlsEx = _sig(comctl32, "InitCommonControlsEx", wintypes.BOOL,
+                            ctypes.c_void_p)
 
-    @_callback
-    def _browse_cb(hwnd, msg, lp, data):
-        if msg == 1:  # BFFM_INITIALIZED
-            user32.SendMessageW(hwnd, BFFM_SETSELECTIONW, 1, initial)
-        return 0
+# --- shell32 / ole32（文件夹选择框）
+SHBrowseForFolderW = _sig(shell32, "SHBrowseForFolderW", ctypes.c_void_p,
+                          ctypes.c_void_p)
+SHGetPathFromIDListW = _sig(shell32, "SHGetPathFromIDListW", wintypes.BOOL,
+                            ctypes.c_void_p, wintypes.LPWSTR)
+CoTaskMemFree = _sig(ole32, "CoTaskMemFree", None, ctypes.c_void_p)
+CoInitialize = _sig(ole32, "CoInitialize", ctypes.c_long, ctypes.c_void_p)
+CoUninitialize = _sig(ole32, "CoUninitialize", None)
 
-    class BROWSEINFOW(ctypes.Structure):
-        _fields_ = [
-            ("hwndOwner", wintypes.HWND),
-            ("pidlRoot", ctypes.c_void_p),
-            ("pszDisplayName", wintypes.LPWSTR),
-            ("lpszTitle", wintypes.LPCWSTR),
-            ("ulFlags", wintypes.UINT),
-            ("lpfn", ctypes.c_void_p),
-            ("lParam", wintypes.LPARAM),
-            ("iImage", ctypes.c_int),
-        ]
 
-    buf = ctypes.create_unicode_buffer(260)
-    title = "选择 Tracker Battery Tools 的安装目录"
-    bi = BROWSEINFOW()
-    bi.hwndOwner = 0
-    bi.pidlRoot = None
-    bi.pszDisplayName = ctypes.cast(buf, wintypes.LPWSTR)
-    bi.lpszTitle = title
-    # BIF_RETURNONLYFSDIRS(0x1) | BIF_NEWDIALOGSTYLE(0x40) | BIF_EDITBOX(0x10)
-    # 新版样式 + 只显示文件系统目录 + 允许手动输入路径
-    bi.ulFlags = 0x1 | 0x40 | 0x10
-    bi.lpfn = ctypes.cast(_browse_cb, ctypes.c_void_p)
-    bi.lParam = 0
+class WNDCLASSEXW(ctypes.Structure):
+    _fields_ = [
+        ("cbSize", wintypes.UINT),
+        ("style", wintypes.UINT),
+        ("lpfnWndProc", WNDPROC),
+        ("cbClsExtra", ctypes.c_int),
+        ("cbWndExtra", ctypes.c_int),
+        ("hInstance", wintypes.HINSTANCE),
+        ("hIcon", wintypes.HICON),
+        ("hCursor", wintypes.HANDLE),
+        ("hbrBackground", wintypes.HBRUSH),
+        ("lpszMenuName", wintypes.LPCWSTR),
+        ("lpszClassName", wintypes.LPCWSTR),
+        ("hIconSm", wintypes.HICON),
+    ]
 
-    try:
-        ole32.CoInitialize(None)
-        pidl = shell32.SHBrowseForFolderW(ctypes.byref(bi))
-        if not pidl:
-            ole32.CoUninitialize()
-            return None
-        # 把 PIDL 转成路径
-        ok = shell32.SHGetPathFromIDListW(pidl, buf)
-        # 释放 PIDL
-        ole32.CoTaskMemFree(pidl)
-        ole32.CoUninitialize()
-        if ok:
-            return buf.value or None
-        return None
-    except Exception:
-        try:
-            ole32.CoUninitialize()
-        except Exception:
-            pass
-        return None
+
+class INITCOMMONCONTROLSEX(ctypes.Structure):
+    _fields_ = [("dwSize", wintypes.DWORD), ("dwICC", wintypes.DWORD)]
+
+
+class BROWSEINFOW(ctypes.Structure):
+    _fields_ = [
+        ("hwndOwner", wintypes.HWND),
+        ("pidlRoot", ctypes.c_void_p),
+        ("pszDisplayName", wintypes.LPWSTR),
+        ("lpszTitle", wintypes.LPCWSTR),
+        ("ulFlags", wintypes.UINT),
+        ("lpfn", ctypes.c_void_p),
+        ("lParam", wintypes.LPARAM),
+        ("iImage", ctypes.c_int),
+    ]
+
+
+# ------------------------------------------------------------------ 常量
+WM_DESTROY = 0x0002
+WM_CLOSE = 0x0010
+WM_COMMAND = 0x0111
+WM_SETFONT = 0x0030
+WM_SETICON = 0x0080
+WM_CTLCOLORSTATIC = 0x0138
+WM_APP_PROGRESS = 0x8000 + 1
+WM_APP_DONE = 0x8000 + 2
+
+WS_CHILD, WS_VISIBLE = 0x40000000, 0x10000000
+WS_CAPTION, WS_SYSMENU = 0x00C00000, 0x00080000
+WS_BORDER, WS_TABSTOP = 0x00800000, 0x00010000
+WS_EX_APPWINDOW = 0x00040000
+ES_AUTOHSCROLL = 0x0080
+BS_DEFPUSHBUTTON, BS_AUTOCHECKBOX = 0x0001, 0x0003
+PBS_SMOOTH = 0x01
+BM_SETCHECK, BM_GETCHECK = 0x00F1, 0x00F0
+BST_CHECKED = 1
+PBM_SETPOS = 0x0402
+SW_SHOW = 5
+IDC_ARROW = 32512
+IMAGE_ICON, LR_LOADFROMFILE, LR_DEFAULTSIZE = 1, 0x10, 0x40
+COLOR_BTNFACE = 15
+TRANSPARENT = 1
+ICC_PROGRESS_CLASS = 0x20
+MB_OK, MB_OKCANCEL, MB_YESNO = 0x0, 0x1, 0x4
+MB_ICONERROR, MB_ICONQUESTION = 0x10, 0x20
+MB_ICONWARNING, MB_ICONINFORMATION = 0x30, 0x40
+IDOK, IDYES = 1, 6
+BFFM_INITIALIZED, BFFM_SETSELECTIONW = 1, 0x0400 + 102
+
+# 控件 ID
+ID_TITLE, ID_SUB, ID_LABEL = 1001, 1002, 1003
+ID_PATH, ID_BROWSE = 1010, 1011
+ID_DESKTOP, ID_STARTMENU = 1020, 1021
+ID_STATUS, ID_PROGRESS = 1030, 1031
+ID_INSTALL, ID_CANCEL = 1040, 1041
+
+APP_TITLE = f"{APP_NAME} 安装程序"
+
+# 控件句柄 / 字体 / 状态（WndProc 是回调，只能用模块级变量传递）
+_h: dict[int, int] = {}
+_fonts: list[int] = []
+_hwnd_main = 0
+_installing = False
+_prog_text = [""]
+_install_dir = ""
+
+
+# ------------------------------------------------------------------ 小工具
+def _msgbox(text: str, flags: int = MB_OK | MB_ICONINFORMATION,
+            owner: int | None = None) -> int:
+    return MessageBoxW(owner or _hwnd_main, text, APP_TITLE, flags)
+
+
+def _text_of(hwnd: int) -> str:
+    buf = ctypes.create_unicode_buffer(1024)
+    GetWindowTextW(hwnd, buf, 1024)
+    return buf.value
+
+
+def _set_text(hwnd: int, text: str) -> None:
+    SetWindowTextW(hwnd, text)
+
+
+def _checked(hwnd: int) -> bool:
+    return SendMessageW(hwnd, BM_GETCHECK, 0, 0) == BST_CHECKED
+
+
+def _set_checked(hwnd: int, on: bool) -> None:
+    SendMessageW(hwnd, BM_SETCHECK, BST_CHECKED if on else 0, 0)
+
+
+def _set_enabled(on: bool) -> None:
+    for cid in (ID_PATH, ID_BROWSE, ID_DESKTOP, ID_STARTMENU, ID_INSTALL,
+                ID_CANCEL):
+        EnableWindow(_h.get(cid, 0), on)
+
+
+def _icon_path() -> str:
+    if getattr(sys, "frozen", False):
+        base = Path(sys._MEIPASS) / "payload" / "icon.ico"  # type: ignore[attr-defined]
+    else:
+        base = Path(__file__).resolve().parent.parent / "assets" / "icon.ico"
+    return str(base) if base.exists() else ""
 
 
 def _default_dir() -> str:
-    import os
-    # 默认装到用户目录（%LOCALAPPDATA%\TrackerBattery），普通权限即可写，
-    # 避免写 C:\Program Files 需要管理员权限导致安装失败。
+    """默认安装位置：已装过就沿用原目录，否则 %LOCALAPPDATA%\\TrackerBattery。
+
+    装到用户目录不需要管理员权限，避免写 Program Files 失败。"""
+    try:
+        with winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER,
+                r"Software\Microsoft\Windows\CurrentVersion\Uninstall\TrackerBattery") as k:
+            loc, _ = winreg.QueryValueEx(k, "InstallLocation")
+            if loc and Path(loc).parent.exists():
+                return str(loc)
+    except Exception:
+        pass
     local = os.environ.get("LOCALAPPDATA")
     if local:
         return str(Path(local) / "TrackerBattery")
     return str(Path.home() / "AppData" / "Local" / "TrackerBattery")
 
 
-# ---------------------------------------------------------------- 主流程
-def main() -> int:
-    # 1. 欢迎
-    r = _msgbox(
-        f"{APP_NAME}  v{APP_VERSION}\n\n"
-        "本向导将把「Tracker Battery Tools」安装到你的电脑。\n\n"
-        "该软件用于实时监控 SteamVR 追踪器（VIVE/Tundra）电量，\n"
-        "并可管理基站（Lighthouse）的蓝牙电源。\n\n"
-        "点击「确定」继续。",
-        f"{APP_NAME} 安装向导",
-        0x40 | 0x1,  # MB_ICONINFORMATION | MB_OKCANCEL
-    )
-    if r != 1:  # 1 = IDOK
+# ------------------------------------------------------------------ 选目录
+def ask_directory(initial: str) -> str | None:
+    """弹出 Windows 原生「浏览文件夹」对话框，取消返回 None。"""
+    cb_type = ctypes.WINFUNCTYPE(ctypes.c_int, wintypes.HWND, wintypes.UINT,
+                                 wintypes.LPARAM, wintypes.LPARAM)
+
+    keep = ctypes.c_wchar_p(initial or "")  # 必须活到对话框关闭
+
+    @cb_type
+    def _cb(hwnd, msg, lp, data):  # noqa: ARG001
+        if msg == BFFM_INITIALIZED and initial:
+            SendMessageW(hwnd, BFFM_SETSELECTIONW, 1,
+                         ctypes.cast(keep, ctypes.c_void_p).value or 0)
         return 0
 
-    # 2. 选择安装目录
-    install_dir = _default_dir()
-    r = _msgbox(
-        f"默认安装目录：\n{install_dir}\n\n"
-        "点击「是」安装到默认目录，\n"
-        "点击「否」浏览并选择其他文件夹。",
-        f"{APP_NAME} 安装向导",
-        0x24 | 0x4,  # MB_ICONQUESTION | MB_YESNO
-    )
-    if r == 6:  # 6 = IDYES，用默认目录
-        pass
-    else:       # IDNO 或其它 → 弹文件夹选择
-        chosen = _ask_dir(install_dir)
-        if chosen:
-            install_dir = chosen
-        else:
+    buf = ctypes.create_unicode_buffer(1024)
+    bi = BROWSEINFOW()
+    bi.hwndOwner = _hwnd_main
+    bi.pidlRoot = None
+    bi.pszDisplayName = ctypes.cast(buf, wintypes.LPWSTR)
+    bi.lpszTitle = "选择安装位置（可直接在下方输入框粘贴路径）"
+    # 只显示文件系统目录 + 新式对话框 + 允许手动输入路径
+    bi.ulFlags = 0x1 | 0x40 | 0x10
+    bi.lpfn = ctypes.cast(_cb, ctypes.c_void_p)
+    bi.lParam = 0
+
+    hr = CoInitialize(None)
+    try:
+        pidl = SHBrowseForFolderW(ctypes.byref(bi))
+        if not pidl:
+            return None
+        ok = SHGetPathFromIDListW(pidl, buf)
+        CoTaskMemFree(pidl)
+        return buf.value or None if ok else None
+    finally:
+        if hr in (0, 1):  # S_OK / S_FALSE
+            CoUninitialize()
+
+
+# ------------------------------------------------------------------ 安装流程
+def _start_install() -> None:
+    global _installing, _install_dir
+    raw = _text_of(_h[ID_PATH]).strip().strip('"').strip()
+    if not raw:
+        _msgbox("请先填写安装位置。", MB_OK | MB_ICONWARNING)
+        return
+    target = Path(os.path.expandvars(raw))
+    if len(str(target)) < 3:
+        _msgbox("安装位置不能是磁盘根目录，请选择一个文件夹。", MB_OK | MB_ICONWARNING)
+        return
+    try:
+        target.mkdir(parents=True, exist_ok=True)
+        probe = target / ".write_test"
+        probe.write_bytes(b"1")
+        probe.unlink()
+    except Exception as exc:
+        _msgbox(f"这个位置无法写入：\n{target}\n\n{exc}\n\n"
+                "请换一个目录（例如用户目录下的文件夹）。",
+                MB_OK | MB_ICONERROR)
+        return
+
+    _install_dir = str(target)
+    _installing = True
+    _set_enabled(False)
+    _set_text(_h[ID_INSTALL], "安装中…")
+    _set_text(_h[ID_STATUS], "准备安装…")
+    SendMessageW(_h[ID_PROGRESS], PBM_SETPOS, 2, 0)
+
+    threading.Thread(
+        target=_worker,
+        args=(_install_dir, _checked(_h[ID_DESKTOP]),
+              _checked(_h[ID_STARTMENU])),
+        daemon=True, name="install-worker").start()
+
+
+def _worker(path: str, desktop: bool, startmenu: bool) -> None:
+    def prog(pct: int, text: str) -> None:
+        _prog_text[0] = text
+        PostMessageW(_hwnd_main, WM_APP_PROGRESS, max(0, min(100, pct)), 0)
+
+    ok = False
+    try:
+        ok = run_install(path, desktop=desktop, startmenu=startmenu,
+                         autostart=False, prog=prog)
+    except Exception as exc:  # 兜底：任何异常都要回到 UI 线程报告
+        _prog_text[0] = f"安装失败：{exc}"
+    PostMessageW(_hwnd_main, WM_APP_DONE, 1 if ok else 0, 0)
+
+
+def _on_done(ok: bool) -> None:
+    global _installing
+    _installing = False
+    SendMessageW(_h[ID_PROGRESS], PBM_SETPOS, 100 if ok else 0, 0)
+    if not ok:
+        _set_enabled(True)
+        _set_text(_h[ID_INSTALL], "安装")
+        _set_text(_h[ID_STATUS], _prog_text[0] or "安装失败")
+        _msgbox(f"{_prog_text[0] or '安装失败'}\n\n"
+                "日志：%TEMP%\\tracker_installer.log", MB_OK | MB_ICONERROR)
+        return
+
+    _set_text(_h[ID_STATUS], "安装完成")
+    _set_text(_h[ID_INSTALL], "完成")
+    exe = str(Path(_install_dir) / APP_EXE)
+    if _msgbox(f"安装完成！\n\n安装位置：\n{_install_dir}\n\n"
+               "现在就启动它吗？", MB_YESNO | MB_ICONQUESTION) == IDYES:
+        try:
+            subprocess.Popen([exe], cwd=_install_dir,
+                             creationflags=0x00000008)  # DETACHED_PROCESS
+        except Exception as exc:
+            _msgbox(f"启动失败：{exc}\n\n请手动运行：\n{exe}", MB_OK | MB_ICONERROR)
+    DestroyWindow(_hwnd_main)
+
+
+# ------------------------------------------------------------------ 窗口过程
+def _wndproc(hwnd, msg, wparam, lparam):
+    global _hwnd_main
+
+    if msg == WM_COMMAND:
+        cid = wparam & 0xFFFF
+        if cid == ID_BROWSE and not _installing:
+            chosen = ask_directory(_text_of(_h[ID_PATH]).strip() or _default_dir())
+            if chosen:
+                _set_text(_h[ID_PATH], str(Path(chosen) / "TrackerBattery")
+                          if Path(chosen).name.lower() != "trackerbattery"
+                          else chosen)
             return 0
+        if cid == ID_INSTALL and not _installing:
+            _start_install()
+            return 0
+        if cid == ID_CANCEL and not _installing:
+            DestroyWindow(hwnd)
+            return 0
+        return 0
 
-    # 3. 确认快捷方式选项
-    r = _msgbox(
-        "是否创建桌面和开始菜单快捷方式？\n\n"
-        "「是」= 创建快捷方式\n「否」= 仅安装程序文件",
-        f"{APP_NAME} 安装向导",
-        0x24 | 0x4,  # MB_ICONQUESTION | MB_YESNO
-    )
-    want_shortcuts = (r == 6)  # 6 = IDYES
+    if msg == WM_APP_PROGRESS:
+        SendMessageW(_h[ID_PROGRESS], PBM_SETPOS, int(wparam), 0)
+        _set_text(_h[ID_STATUS], _prog_text[0])
+        return 0
 
-    # 4. 执行安装
-    progress_lines = []
+    if msg == WM_APP_DONE:
+        _on_done(bool(wparam))
+        return 0
 
-    def prog(pct: int, text: str):
-        progress_lines.append((pct, text))
+    if msg == WM_CTLCOLORSTATIC:
+        # 静态文本透明背景，否则会在灰色窗口上画出白底方块
+        SetBkMode(wparam, TRANSPARENT)
+        return GetSysColorBrush(COLOR_BTNFACE)
 
-    ok = run_install(
-        install_dir, desktop=want_shortcuts, startmenu=want_shortcuts,
-        autostart=False, prog=prog)
+    if msg == WM_CLOSE:
+        if _installing:
+            return 0  # 安装中不许关窗
+        DestroyWindow(hwnd)
+        return 0
 
-    if ok:
-        _msgbox(
-            f"安装完成！\n\n已安装到：\n{install_dir}\n\n"
-            "你可以在开始菜单或桌面找到快捷方式，\n"
-            "也可以通过控制面板「添加/删除程序」卸载。",
-            f"{APP_NAME} 安装向导",
-            0x40,
-        )
-    else:
-        # 取最后一条进度文本作为失败原因
-        err = ""
-        for _pct, txt in reversed(progress_lines):
-            if txt.startswith("安装失败"):
-                err = txt
-                break
-        _msgbox(
-            f"安装失败！\n\n原因：{err or '未知错误'}\n\n"
-            "可能原因：目标目录无写入权限。\n"
-            "请点「取消」重新选择一个可写的目录（如用户目录），\n"
-            "或查看日志：%TEMP%\\tracker_installer.log",
-            f"{APP_NAME} 安装向导",
-            0x10,  # MB_ICONERROR
-        )
+    if msg == WM_DESTROY:
+        PostQuitMessage(0)
+        return 0
+
+    return DefWindowProcW(hwnd, msg, wparam, lparam)
+
+
+_wndproc_ref = WNDPROC(_wndproc)  # 必须保住引用，否则回调会被 GC
+
+
+# ------------------------------------------------------------------ 建界面
+def _mk_font(pt: int, dpi: int, bold: bool = False) -> int:
+    h = CreateFontW(-int(round(pt * dpi / 72.0)), 0, 0, 0,
+                    700 if bold else 400, 0, 0, 0, 1, 0, 0, 5, 0,
+                    "Microsoft YaHei UI")
+    _fonts.append(h)
+    return h
+
+
+def _run_window() -> int:
+    global _hwnd_main
+
+    # DPI 感知：不做的话高分屏下整窗被拉伸模糊
+    dpi = 96
+    try:
+        shcore = ctypes.WinDLL("shcore")
+        shcore.SetProcessDpiAwareness.argtypes = [ctypes.c_int]
+        shcore.SetProcessDpiAwareness(1)  # PROCESS_SYSTEM_DPI_AWARE
+        dpi = _sig(user32, "GetDpiForSystem", wintypes.UINT)() or 96
+    except Exception:
+        try:
+            SetProcessDPIAware()
+        except Exception:
+            pass
+    s = dpi / 96.0
+
+    def U(v: float) -> int:  # 逻辑像素 → 物理像素
+        return int(round(v * s))
+
+    icc = INITCOMMONCONTROLSEX(ctypes.sizeof(INITCOMMONCONTROLSEX),
+                               ICC_PROGRESS_CLASS)
+    InitCommonControlsEx(ctypes.byref(icc))
+
+    hinst = GetModuleHandleW(None)
+    cls = "TrackerBatterySetupWnd"
+    wc = WNDCLASSEXW()
+    wc.cbSize = ctypes.sizeof(WNDCLASSEXW)
+    wc.style = 0x0003  # CS_HREDRAW | CS_VREDRAW
+    wc.lpfnWndProc = _wndproc_ref
+    wc.hInstance = hinst
+    wc.hCursor = LoadCursorW(None, ctypes.c_void_p(IDC_ARROW))
+    wc.hbrBackground = GetSysColorBrush(COLOR_BTNFACE)
+    wc.lpszClassName = cls
+    ico = _icon_path()
+    if ico:
+        wc.hIcon = LoadImageW(None, ico, IMAGE_ICON, 0, 0,
+                              LR_LOADFROMFILE | LR_DEFAULTSIZE)
+        wc.hIconSm = LoadImageW(None, ico, IMAGE_ICON, U(16), U(16),
+                                LR_LOADFROMFILE)
+    if not RegisterClassExW(ctypes.byref(wc)):
+        _msgbox("窗口注册失败，安装程序无法启动。", MB_OK | MB_ICONERROR)
+        return 1
+
+    # 客户区尺寸（96dpi 逻辑值）
+    CW, CH = 560, 312
+    style = WS_CAPTION | WS_SYSMENU
+    rect = wintypes.RECT(0, 0, U(CW), U(CH))
+    AdjustWindowRectEx(ctypes.byref(rect), style, False, WS_EX_APPWINDOW)
+    win_w, win_h = rect.right - rect.left, rect.bottom - rect.top
+    x = (GetSystemMetrics(0) - win_w) // 2
+    y = (GetSystemMetrics(1) - win_h) // 3
+
+    hwnd = CreateWindowExW(WS_EX_APPWINDOW, cls, APP_TITLE, style, x, y,
+                           win_w, win_h, None, None, hinst, None)
+    if not hwnd:
+        _msgbox("窗口创建失败，安装程序无法启动。", MB_OK | MB_ICONERROR)
+        return 1
+    _hwnd_main = hwnd
+
+    f_title = _mk_font(13, dpi, bold=True)
+    f_body = _mk_font(9, dpi)
+
+    pad = U(24)
+
+    def ctrl(cls_name, text, cid, cx, cy, cw, ch, st=0, font=f_body):
+        h = CreateWindowExW(0, cls_name, text, WS_CHILD | WS_VISIBLE | st,
+                            cx, cy, cw, ch, hwnd, wintypes.HMENU(cid), hinst,
+                            None)
+        _h[cid] = h
+        if font:
+            SendMessageW(h, WM_SETFONT, font, 1)
+        return h
+
+    ctrl("STATIC", f"安装 {APP_NAME}  {APP_VERSION}", ID_TITLE,
+         pad, U(18), U(CW - 48), U(28), 0x0000, f_title)
+    ctrl("STATIC", "实时监控 SteamVR 追踪器（VIVE / Tundra）电量，并可管理基站电源。",
+         ID_SUB, pad, U(50), U(CW - 48), U(20))
+    ctrl("STATIC", "安装位置：", ID_LABEL, pad, U(96), U(78), U(22))
+
+    edit_x = pad + U(80)
+    browse_w = U(78)
+    edit_w = U(CW) - pad * 2 - U(80) - browse_w - U(8)
+    ctrl("EDIT", _default_dir(), ID_PATH, edit_x, U(92), edit_w, U(26),
+         WS_BORDER | WS_TABSTOP | ES_AUTOHSCROLL)
+    ctrl("BUTTON", "浏览…", ID_BROWSE, edit_x + edit_w + U(8), U(91),
+         browse_w, U(28), WS_TABSTOP)
+
+    _set_checked(ctrl("BUTTON", "创建桌面快捷方式", ID_DESKTOP,
+                      pad, U(140), U(260), U(24), WS_TABSTOP | BS_AUTOCHECKBOX),
+                 True)
+    _set_checked(ctrl("BUTTON", "创建开始菜单快捷方式", ID_STARTMENU,
+                      pad, U(168), U(300), U(24), WS_TABSTOP | BS_AUTOCHECKBOX),
+                 True)
+
+    ctrl("msctls_progress32", "", ID_PROGRESS, pad, U(204),
+         U(CW) - pad * 2, U(14), PBS_SMOOTH)
+    ctrl("STATIC", "点击「安装」开始，装到用户目录无需管理员权限。", ID_STATUS,
+         pad, U(228), U(CW - 48), U(20))
+
+    btn_w, btn_h = U(96), U(32)
+    ctrl("BUTTON", "安装", ID_INSTALL,
+         U(CW) - pad - btn_w, U(258), btn_w, btn_h,
+         WS_TABSTOP | BS_DEFPUSHBUTTON)
+    ctrl("BUTTON", "取消", ID_CANCEL,
+         U(CW) - pad - btn_w - U(8) - U(88), U(258), U(88), btn_h, WS_TABSTOP)
+
+    # 让回车触发默认按钮、Tab 顺序自然（按钮已带 WS_TABSTOP）
+    ShowWindow(hwnd, SW_SHOW)
+    SetForegroundWindow(hwnd)
+    SendMessageW(_h[ID_PATH], 0x00B1, 0, -1)  # EM_SETSEL 全选，方便直接粘贴
+
+    msg = wintypes.MSG()
+    while True:
+        r = GetMessageW(ctypes.byref(msg), None, 0, 0)
+        if r <= 0:
+            break
+        TranslateMessage(ctypes.byref(msg))
+        DispatchMessageW(ctypes.byref(msg))
     return 0
 
 
+def main() -> int:
+    try:
+        return _run_window()
+    except Exception:
+        _msgbox("安装程序启动失败：\n\n" + traceback.format_exc()[-1500:],
+                MB_OK | MB_ICONERROR)
+        return 1
+
+
 if __name__ == "__main__":
-    import sys
     sys.exit(main())

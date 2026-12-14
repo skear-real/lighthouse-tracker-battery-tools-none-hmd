@@ -27,7 +27,7 @@ from pathlib import Path
 
 APP_NAME = "Tracker Battery Tools"
 APP_EXE = "TrackerBattery.exe"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 APP_PUBLISHER = "TrackerBattery"
 APP_GUID = "{8F1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D}"
 
@@ -217,11 +217,16 @@ def _desktop_dir() -> str | None:
 
 
 def _startmenu_dir() -> str | None:
+    """开始菜单「所有应用」里的程序组目录。
+
+    必须用 CSIDL_PROGRAMS(=2)，它才是 `…\\Start Menu\\Programs`；
+    CSIDL_STARTMENU(=11) 是 Start Menu 根目录，快捷方式放那儿不会出现在开始菜单列表里。
+    """
     try:
         import ctypes
         buf = ctypes.create_unicode_buffer(260)
         ctypes.windll.shell32.SHGetFolderPathW(
-            None, 11, None, 0, buf)  # CSIDL_PROGRAMS = 2? 用 0x000B
+            None, 2, None, 0, buf)  # CSIDL_PROGRAMS
         base = buf.value
         if base:
             return str(Path(base) / APP_NAME)
