@@ -183,6 +183,8 @@
   .all-btn.wake{background:var(--accent);box-shadow:0 4px 12px -6px rgba(0,122,255,.8)}
   .all-btn.sleep{background:var(--mid);box-shadow:0 4px 12px -6px rgba(255,149,0,.8)}
   .filterbar.show-sleep-all .all-btn{display:inline-flex}
+  /* 只要扫到过基站就常驻显示（SteamVR 关闭时用户不会切到「基站」页却找不到按钮） */
+  .filterbar.show-base-power .all-btn{display:inline-flex}
 
   /* ---------- grid / cards ---------- */
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(246px,1fr));gap:14px;margin-bottom:14px}
@@ -741,6 +743,8 @@
       "empty.refreshAfter": "SteamVR 中能看到设备后再点刷新",
       "empty.notReady": "SteamVR 未就绪",
       "empty.startVr": "启动 SteamVR 后点击「刷新」重新连接。",
+      "empty.baseOnlyTitle": "基站不用 SteamVR 也能控制",
+      "empty.onlyBase": "追踪器 / 手柄 / 头显的电量要靠 SteamVR 上报；基站走蓝牙，不依赖 SteamVR —— 点上面的「基站」就能查看和唤醒 / 休眠。",
       "allp.waking": "唤醒中…",
       "allp.sleeping": "休眠中…",
       "allp.wokeDone": "已唤醒 {n} 台",
@@ -876,6 +880,8 @@
       "empty.refreshAfter": "Click Refresh once the device shows up in SteamVR",
       "empty.notReady": "SteamVR is not ready",
       "empty.startVr": "Start SteamVR, then click Refresh to reconnect.",
+      "empty.baseOnlyTitle": "Base stations work without SteamVR",
+      "empty.onlyBase": "Trackers, controllers and the headset report through SteamVR. Base stations use Bluetooth instead — open the Base stations tab to check and wake / sleep them.",
       "allp.waking": "Waking…",
       "allp.sleeping": "Sleeping…",
       "allp.wokeDone": "Woke {n}",
@@ -1011,6 +1017,8 @@
       "empty.refreshAfter": "SteamVR に表示されてから更新を押してください",
       "empty.notReady": "SteamVR の準備ができていません",
       "empty.startVr": "SteamVR を起動してから「更新」を押してください。",
+      "empty.baseOnlyTitle": "ベースステーションは SteamVR なしで操作できます",
+      "empty.onlyBase": "トラッカー / コントローラー / HMD の残量は SteamVR が必要です。ベースステーションは Bluetooth 経由なので、上の「ベースステーション」から確認・起動・スリープできます。",
       "allp.waking": "起動中…",
       "allp.sleeping": "スリープ中…",
       "allp.wokeDone": "{n} 台を起動しました",
@@ -1146,6 +1154,8 @@
       "empty.refreshAfter": "SteamVR에 기기가 보이면 새로고침을 누르세요",
       "empty.notReady": "SteamVR 준비 안 됨",
       "empty.startVr": "SteamVR을 실행한 뒤 '새로고침'을 누르세요.",
+      "empty.baseOnlyTitle": "베이스 스테이션은 SteamVR 없이 제어할 수 있습니다",
+      "empty.onlyBase": "트래커 / 컨트롤러 / HMD 잔량은 SteamVR이 필요합니다. 베이스 스테이션은 블루투스로 동작하므로 위의 '베이스 스테이션'에서 확인하고 켜기 / 절전할 수 있습니다.",
       "allp.waking": "켜는 중…",
       "allp.sleeping": "절전 중…",
       "allp.wokeDone": "{n}대 켜기 완료",
@@ -1404,7 +1414,7 @@
           '<div title="' + esc(sv.error || "") + '"><b>' + esc(err) + '</b><br>' + esc(steps) + '</div></div>';
       }
     }
-    var list = visibleDevices(data);
+    var list = mergeBleDevices(visibleDevices(data));
     var s = computeStats(list);
     if (data.ok && s.low > 0) {
       var lows = list.filter(function (d) {
@@ -1868,8 +1878,11 @@
     }
   }
 
-  function refreshLighthouses() {
-    fetch("/api/lighthouse?action=scan", { cache: "no-store" })
+  function refreshLighthouses(fast) {
+    // fast=true 时用 scan-fast：只收广播不逐台连接，8s 左右 vs 20s，
+    // 供 20 秒一次的周期刷新用；电源操作后仍走完整扫描拿真实状态。
+    fetch("/api/lighthouse?action=" + (fast ? "scan-fast" : "scan"),
+          { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function (data) {
         if (!data.ok || !data.lighthouses) return;
@@ -2027,6 +2040,12 @@
           '<h4>' + eTitle + '</h4>' +
           '<p>' + esc(t("empty.baseNote")) + '</p>' +
           '<ol><li>' + eA + '</li><li>' + eB + '</li><li>' + esc(t("empty.autoRescan")) + '</li></ol>';
+      } else if (bleDevices.length) {
+        // SteamVR 关着，但蓝牙扫到了基站：不要再提示「启动 SteamVR」，
+        // 基站本来就不需要 SteamVR，直接引导到「基站」页。
+        msg = '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.6"><rect x="4" y="3" width="16" height="18" rx="4"/><circle cx="12" cy="10.5" r="2.6"/><path d="M9 17h6"/></svg>' +
+          '<h4>' + esc(t("empty.baseOnlyTitle")) + '</h4>' +
+          '<p>' + esc(t("empty.onlyBase")) + '</p>';
       } else if (data.ok) {
         msg = '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.6"><rect x="4" y="3" width="16" height="18" rx="4"/><circle cx="12" cy="10.5" r="2.6"/><path d="M9 17h6"/></svg>' +
           '<h4>' + eTitle + '</h4>' +
@@ -2064,6 +2083,12 @@
     lastData = data;
     var all = mergeBleDevices(visibleDevices(data));
     var list = filteredList(all);
+    // 扫到过基站就让「一键唤醒/休眠」常驻，不再强制先切到「基站」筛选
+    var fb = document.querySelector(".filterbar");
+    if (fb) {
+      fb.classList.toggle("show-base-power",
+        all.some(function (d) { return d.class_raw === 4; }));
+    }
     renderBanner(data);          // 告警始终基于全部设备
     renderStats(all);
     renderGrid(data, list);
@@ -2149,7 +2174,9 @@
       filter = b.dataset.filter;
       syncControls();
       if (lastData) {
-        var all = visibleDevices(lastData);
+        // 必须走 mergeBleDevices：SteamVR 关闭时基站只存在于蓝牙扫描结果里，
+        // 这里漏了这一步会导致「点基站标签后卡片全没了」。
+        var all = mergeBleDevices(visibleDevices(lastData));
         var list = filteredList(all);
         renderStats(all);
         renderGrid(lastData, list);
@@ -2190,6 +2217,10 @@
           if (data && data.ok) {
             btn.innerHTML = label("done", { n: data.succeeded || 0 });
           } else {
+            // 失败时把后端原因挂到 tooltip 上，否则用户只能看到「唤醒失败」
+            var why = (data && data.error) || "unknown";
+            btn.title = why;
+            try { console.warn("[lighthouse]", act, why); } catch (e) {}
             btn.innerHTML = label("fail");
           }
           refreshLighthouses();
@@ -2199,7 +2230,8 @@
             btn.innerHTML = label("idle");
           }, 2500);
         })
-        .catch(function () {
+        .catch(function (err) {
+          btn.title = String(err);
           btn.innerHTML = label("fail");
           setTimeout(function () {
             btn.disabled = false;
@@ -2225,10 +2257,11 @@
   // BLE 扫描完全独立于 SteamVR——只要服务在线就能扫到并控制基站，
   // 所以即使 SteamVR 没运行也要扫描。
   var lighthouseScan = function () {
-    try { refreshLighthouses(); } catch (e) {}
+    try { refreshLighthouses(true); } catch (e) {}
   };
-  setTimeout(lighthouseScan, 800);
-  setInterval(lighthouseScan, 12000);
+  // 首屏要完整状态（版本 + 电源），周期刷新只扫广播
+  setTimeout(function () { try { refreshLighthouses(false); } catch (e) {} }, 800);
+  setInterval(lighthouseScan, 20000);
 
   // 心跳：无论刷新是否暂停都保持，桌面端靠它判断窗口是否还开着（关窗即退出）
   setInterval(function () {

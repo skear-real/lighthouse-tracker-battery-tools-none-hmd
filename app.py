@@ -532,9 +532,11 @@ def lighthouse_control(action: str = "", address: str = "") -> dict:
     action = (action or "").strip().lower()
     ctrl = get_controller()
 
-    if action == "scan":
+    if action in ("scan", "scan-fast"):
         try:
-            items = ctrl.scan()
+            # scan-fast 只做广播扫描、不逐台连接探测版本/状态（8s vs 20s），
+            # 供界面周期性刷新用，电源状态由后端缓存补齐。
+            items = ctrl.scan(probe=(action == "scan"))
             return {
                 "ok": True,
                 "lighthouses": [

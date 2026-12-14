@@ -155,6 +155,10 @@ class LighthouseController:
     _ready: threading.Event = field(default_factory=threading.Event, repr=False)
     _scan_lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
     _scan_cache: dict = field(default_factory=dict, repr=False)
+    # 电源操作（唤醒/休眠）进行中：期间不再做 BLE 发现/连接探测，
+    # 否则界面 12 秒一次的扫描会和写入抢同一个蓝牙射频，导致写入超时失败。
+    _power_busy: threading.Event = field(
+        default_factory=threading.Event, repr=False)
 
     def _ensure_loop(self) -> asyncio.AbstractEventLoop:
         if self._loop is None or self._loop.is_closed():
@@ -209,6 +213,9 @@ class LighthouseController:
     def scan(self, timeout: float = 4.0, probe: bool = True) -> list[Lighthouse]:
         if not BLE_AVAILABLE:
             return []
+        # 正在唤醒/休眠基站：让出射频，直接回缓存（否则写入会被扫描抢断）
+        if self._power_busy.is_set():
+            return self._cached_or_memo()
         # 单次扫描要十几秒（两轮广播 + 逐台连接探测），而界面每 12 秒就来一次。
         # 不做互斥的话会有多路 BLE 扫描/连接同时进行，互相抢射频导致服务枚举失败、
         # 状态忽有忽无 —— 这正是「基站读取不准确」的重要成因之一。
@@ -218,20 +225,40 @@ class LighthouseController:
             finally:
                 self._scan_lock.release()
         # 已有扫描在跑：有旧结果就直接返回（轮询不阻塞），否则等这一轮跑完再复用。
-        cached = list(self._scan_cache.get("items") or [])
+        cached = self._cached_or_memo()
         if cached:
             return cached
         if self._scan_lock.acquire(timeout=60.0):
             self._scan_lock.release()
-            cached = list(self._scan_cache.get("items") or [])
+            cached = self._cached_or_memo()
             if cached:
                 return cached
             if not self._scan_lock.acquire(blocking=False):
-                return []
+                # 又被别的扫描抢走了，但 90 秒内的记忆仍然可用
+                return self._cached_or_memo()
         try:
             return self._scan_locked(timeout, probe)
         finally:
             self._scan_lock.release()
+
+    def _cached_or_memo(self) -> list[Lighthouse]:
+        """扫描锁被占用时的退路：上次结果 → 90 秒内扫描记忆。
+
+        以前这里只返回 `_scan_cache["items"]`，缓存为空就直接给 []，
+        于是「一键唤醒」在界面正好扫着的时候会得到「没有扫描到任何基站」。
+        """
+        cached = list(self._scan_cache.get("items") or [])
+        if cached:
+            return cached
+        now = time.time()
+        rows = sorted(
+            ((a, n, r) for a, (n, r, ts) in _SCAN_MEMO.items()
+             if now - ts <= _SCAN_MEMO_TTL),
+            key=lambda x: x[1].upper())
+        return [Lighthouse(address=a, name=n, rssi=r,
+                           powered=_state_cache_get(a), stale=True)
+                for a, n, r in rows]
+
 
     def _scan_locked(self, timeout: float, probe: bool) -> list[Lighthouse]:
         try:
@@ -255,6 +282,7 @@ class LighthouseController:
         rows = sorted(_SCAN_MEMO.items(), key=lambda kv: kv[1][0].upper())
         result = [
             Lighthouse(address=addr, name=name, rssi=rssi,
+                       powered=_state_cache_get(addr),
                        stale=(addr not in seen_now))
             for addr, (name, rssi, _ts) in rows
         ]
@@ -454,34 +482,59 @@ class LighthouseController:
             return {"ok": False, "error": "BLE 不可用（缺 bleak 库）"}
         if not _MAC_RE.match(address or ""):
             return {"ok": False, "error": f"无效的蓝牙地址：{address}"}
+        self._power_busy.set()
         try:
             return self._call(self._set_with_retry(address, wake))
         except Exception as exc:
             return {"ok": False, "error": str(exc)}
+        finally:
+            self._power_busy.clear()
 
     def set_power_all(self, wake: bool) -> dict:
         """一键唤醒/休眠扫描到的全部基站。返回每台的执行结果汇总。"""
         if not BLE_AVAILABLE:
             return {"ok": False, "error": "BLE 不可用（缺 bleak 库）"}
-        # 只做广播扫描（不逐个连接探测版本/状态），能显著缩短耗时；
-        # 写入时才真正连接，且多台并行。
-        items = self.scan(probe=False)
-        if not items:
-            return {"ok": False, "error": "没有扫描到任何基站"}
+        targets = self._power_targets()
+        if not targets:
+            return {"ok": False, "error": "没有扫描到任何基站",
+                    "total": 0, "succeeded": 0, "results": []}
+        self._power_busy.set()
         try:
-            results = self._call(self._set_all_async(
-                [(lh.address, lh.name) for lh in items], wake),
-                timeout=120.0)
+            results = self._call(self._set_all_async(targets, wake),
+                                 timeout=120.0)
         except Exception as exc:
-            return {"ok": False, "error": str(exc), "total": len(items),
+            return {"ok": False, "error": str(exc), "total": len(targets),
                     "succeeded": 0, "results": []}
+        finally:
+            self._power_busy.clear()
         ok_count = sum(1 for r in results if r.get("ok"))
         return {
             "ok": ok_count > 0,
-            "total": len(items),
+            "total": len(targets),
             "succeeded": ok_count,
             "results": results,
         }
+
+    def _power_targets(self) -> list[tuple[str, str]]:
+        """一键操作要控制的基站 [(address, name)]。
+
+        **优先用 90 秒内的扫描记忆**：界面每 12 秒就会发起一次 BLE 扫描，
+        这时候再自己扫一遍既慢（8~20s）又要和它抢扫描锁 —— SteamVR 关闭后
+        基站卡片全靠蓝牙扫描提供，用户点「一键唤醒」时经常正好撞上扫描，
+        旧逻辑扫不到就返回「没有扫描到任何基站」，表现就是一键按钮失效。
+        记忆为空时才真去扫，并且失败后换更长的窗口再试一次
+        （休眠中的基站广播更稀疏，短窗口容易整轮漏掉）。
+        """
+        now = time.time()
+        memo = [(a, n) for a, (n, _r, ts) in _SCAN_MEMO.items()
+                if now - ts <= _SCAN_MEMO_TTL]
+        if memo:
+            return sorted(memo, key=lambda kv: kv[1].upper())
+        for timeout in (4.0, 8.0):
+            items = self.scan(probe=False, timeout=timeout)
+            if items:
+                return [(lh.address, lh.name) for lh in items]
+        return []
 
     async def _set_with_retry(self, address: str, wake: bool,
                               retries: int = 2) -> dict:

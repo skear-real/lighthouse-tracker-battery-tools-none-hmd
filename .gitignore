@@ -7,28 +7,15 @@ __pycache__/
 venv/
 *.egg-info/
 
-# ---- PyInstaller 构建产物 ----
+# ---- PyInstaller 构建产物（用通配符，别再逐个加）----
 build/
-build_tmp/
-build_t2/
-build_t3/
-build_t4/
-build_t5/
-build_t6/
+build_t*/
 dist/
-dist_build/
-dist_b2/
+dist_b*/
 installer/build/
-installer/build_t3/
-installer/build_t4/
-installer/build_t5/
-installer/build_t6/
+installer/build_t*/
 installer/dist/
-installer/dist_b2/
-installer/dist_b3/
-installer/dist_b4/
-installer/dist_b5/
-installer/dist_b6/
+installer/dist_b*/
 installer/payload/
 *.spec.bak
 
