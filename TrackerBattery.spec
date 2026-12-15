@@ -7,6 +7,16 @@ hiddenimports = []
 tmp_ret = collect_all('openvr')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 
+# SteamVR 悬浮面板：vr_overlay.py 是延迟导入的，必须显式声明，否则打包会漏
+hiddenimports += ['vr_overlay']
+# 悬浮面板用 Pillow 把界面画成 RGBA 位图
+for _pkg in ('PIL',):
+    try:
+        tmp_ret = collect_all(_pkg)
+        datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
+    except Exception:
+        pass
+
 # 基站蓝牙电源控制：bleak（BLE 客户端）+ winrt 后端
 for _pkg in ('bleak', 'bleak_winrt'):
     try:

@@ -27,7 +27,7 @@ from pathlib import Path
 
 APP_NAME = "Tracker Battery Tools"
 APP_EXE = "TrackerBattery.exe"
-APP_VERSION = "1.1.3"
+APP_VERSION = "1.2.0"
 APP_PUBLISHER = "TrackerBattery"
 APP_GUID = "{8F1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D}"
 

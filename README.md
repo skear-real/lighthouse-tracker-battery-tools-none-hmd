@@ -118,6 +118,7 @@ TrackerBattery.exe --no-headless   # 只连已经在运行的 SteamVR，不自�
 | 设置 | 作用 |
 | --- | --- |
 | **免头显模式** | 没接头显时用空头显拉起 SteamVR，追踪器照样能被枚举、读到电量；关掉就只在你自己的 SteamVR 起来之后再读 |
+| **SteamVR 悬浮面板** | 在 SteamVR 底栏放一个 Tracker Battery 图标，戴上头显点开就能看电量 |
 | **随 SteamVR 自动开关** | SteamVR 启动时自动弹窗、关闭时自动收走，并写入开机自启 |
 | **电池读取频率** | 多久向 SteamVR 读一次电量：1.5s / 5s / 15s / 暂停 |
 | **主题色调** | 浅色 / 深色 / 跟随系统 |
@@ -153,6 +154,25 @@ TrackerBattery.exe --daemon --poll 5     # 改检测间隔（默认 3 秒）
 守候进程每 3 秒查一次 `vrserver.exe`（走 Toolhelp 快照，不起子进程，几乎不耗资源）。
 检测到启动后约 3 秒内弹窗。状态变化都会写进 `%LOCALAPPDATA%\TrackerBattery\last_run.log`。
 
+## SteamVR 悬浮面板（戴上头显也能看）
+
+设置面板里打开 **「SteamVR 悬浮面板」** 后，SteamVR 底栏会多出一个 Tracker Battery 小图标，
+点开就是一块 2 列的电量面板，不用摘头显、也不用切回桌面：
+
+- 每张卡片：设备名、序列号、大号电量数字 + 电量条；追踪器在前，手柄 / 头显在后
+- 追踪器**充电中**显示蓝色「充电中」，低于 20% 显示红色「电量偏低」；底栏图标也会变红提示
+- 每 2 秒刷新一次，按钮不动也会跟着电量变化。最多显示 8 台，多出来的会在右下角标「还有 N 台未显示」
+- 面板高度随设备数量自动收缩（1 行、2 行、3 行……），没设备时显示引导文案
+
+实现方式就是 OpenVR 的 **Dashboard Overlay**（和 OpenVR Space Calibrator 那种底栏菜单同一套机制）：
+软件以 `VRApplication_Overlay` 身份拉起一个独立的面板进程，用 Pillow 把界面画成 RGBA 位图，
+通过 `SetOverlayRaw` 交给 SteamVR 合成。面板进程在工作时自动写 `overlay.pid`，
+SteamVR 关闭时会收到 `VREvent_Quit` 自己退出；软件开着时每隔 5 秒检查一次，
+SteamVR 一起来就把面板拉起来。**开关状态存在 `settings.json`，下次启动保持**。
+
+> 面板进程由软件拉起，所以要在软件运行期间使用；关掉软件不影响已经打开的面板，直到 SteamVR 关闭。
+> 日志在 `%LOCALAPPDATA%\TrackerBattery\overlay.log`。
+
 ## 命令行版（不用窗口）
 
 双击 `run.bat`，或：
@@ -181,6 +201,7 @@ python tracker_battery.py --port 9000 --app --no-browser
 
 * Python 3.9+（源码方式）；exe 方式不需要
 * `pip install openvr`（Python 的 OpenVR 绑定，本机已安装）
+* `pip install pillow`（只有 SteamVR 悬浮面板用：把面板画成位图；打包版已内置）
 * SteamVR（已检测到 `C:\Program Files (x86)\Steam\steamapps\common\SteamVR`）
 * 窗口用 Edge / WebView2 承载（系统自带，无需安装）
 
@@ -353,6 +374,7 @@ SteamVR 对第三方追踪器的电量属性刷新频率较低（通常几十秒
 ## 文件
 
 * `tracker_battery.py` —— 主程序：OpenVR 读取、HTTP 服务、命令行模式
+* `vr_overlay.py` —— SteamVR Dashboard 悬浮面板（Pillow 渲染 + OpenVR Overlay）
 * `app.py` —— 桌面应用入口（单实例、窗口、看门狗、跟随 SteamVR 的守候进程、日志）
 * `ui.html` —— 仪表盘界面（无外部依赖，品牌 logo 以 base64 内联；可直接双击预览，预览时为演示数据）
 * `assets/make_icon.py` —— 生成 `icon.ico` / `icon.png`
@@ -386,16 +408,16 @@ python -m PyInstaller setup.spec --noconfirm
 
 | 项 | 值 |
 | --- | --- |
-| 版本 | 1.1.3 |
-| 大小 | 27,125,854 字节 |
-| MD5 | `66c89de771acf9225a6c49576b998ce9` |
+| 版本 | 1.2.0 |
+| 大小 | 35,000,614 字节 |
+| MD5 | `df303501b26108a54037915465ae1cd4` |
 
 内嵌主程序 `TrackerBattery.exe`：
 
 | 项 | 值 |
 | --- | --- |
-| 大小 | 3,360,043 字节 |
-| MD5 | `0c9d0ba846fcb7cb4ff0e3ebab03ff24` |
+| 大小 | 4,063,774 字节 |
+| MD5 | `02e0baa4e66bbe6c6a797c8a13603ce0` |
 
 校验方法（Windows）：
 

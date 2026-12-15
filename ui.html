@@ -557,6 +557,16 @@
           <span class="track"><span class="knob"></span></span>
         </label>
       </div>
+      <div class="row" id="rowOverlay">
+        <div class="rt">
+          <div class="rl" data-i18n="row.overlay">SteamVR 悬浮面板</div>
+          <div class="rd" data-i18n="row.overlayDesc">在 SteamVR 底栏加一个图标，戴上头显也能看电量</div>
+        </div>
+        <label class="toggle" for="overlayToggle">
+          <input type="checkbox" id="overlayToggle">
+          <span class="track"><span class="knob"></span></span>
+        </label>
+      </div>
       <div class="row" id="rowFollow">
         <div class="rt">
           <div class="rl" data-i18n="row.follow">随 SteamVR 自动开关</div>
@@ -760,6 +770,8 @@
       "sec.lang": "语言",
       "row.headless": "免头显模式",
       "row.headlessDesc": "没有头显也能拉起 SteamVR 读取电量",
+      "row.overlay": "SteamVR 悬浮面板",
+      "row.overlayDesc": "在 SteamVR 底栏加一个图标，戴上头显也能看电量",
       "row.follow": "随 SteamVR 自动开关",
       "row.followDesc": "SteamVR 启动时自动弹出窗口，关闭时自动收走",
       "row.baseOnApp": "基站随软件开启关闭",
@@ -898,6 +910,8 @@
       "sec.lang": "Language",
       "row.headless": "Headset-less mode",
       "row.headlessDesc": "Start SteamVR without a headset to read battery levels",
+      "row.overlay": "SteamVR overlay",
+      "row.overlayDesc": "Add an icon to the SteamVR dashboard to check battery levels in VR",
       "row.follow": "Show with SteamVR",
       "row.followDesc": "Open this window when SteamVR starts, close it when SteamVR stops",
       "row.baseOnApp": "Bases follow this app",
@@ -1036,6 +1050,8 @@
       "sec.lang": "言語",
       "row.headless": "ヘッドセットなしモード",
       "row.headlessDesc": "ヘッドセットなしで SteamVR を起動して残量を読み取る",
+      "row.overlay": "SteamVR オーバーレイ",
+      "row.overlayDesc": "SteamVR ダッシュボードにアイコンを追加し、ヘッドセットを着けたまま残量を確認",
       "row.follow": "SteamVR と連動して開閉",
       "row.followDesc": "SteamVR 起動時にウィンドウを開き、終了時に閉じる",
       "row.baseOnApp": "アプリに合わせてベースを起動・停止",
@@ -1174,6 +1190,8 @@
       "sec.lang": "언어",
       "row.headless": "헤드셋 없이 모드",
       "row.headlessDesc": "헤드셋 없이 SteamVR을 실행해 배터리 읽기",
+      "row.overlay": "SteamVR 오버레이",
+      "row.overlayDesc": "SteamVR 대시보드에 아이콘을 추가해 VR 안에서 잔량 확인",
       "row.follow": "SteamVR에 맞춰 자동 표시",
       "row.followDesc": "SteamVR 시작 시 창을 열고 종료 시 닫기",
       "row.baseOnApp": "앱에 맞춰 베이스 켜기·끄기",
@@ -2276,6 +2294,7 @@
   /* ---------- 设置面板 ---------- */
   var mask = $("settingsMask"), sheet = $("settingsSheet");
   var headToggle = $("headlessToggle"), followToggle = $("followToggle");
+  var overlayToggle = $("overlayToggle"), rowOverlay = $("rowOverlay");
   var baseOnAppToggle = $("baseOnAppToggle"), baseFollowToggle = $("baseFollowToggle");
   var rowHeadless = $("rowHeadless"), rowFollow = $("rowFollow");
   var rowBaseOnApp = $("rowBaseOnApp"), rowBaseFollow = $("rowBaseFollow");
@@ -2300,6 +2319,7 @@
     }
     sheet.classList.toggle("disabled", false);
     headToggle.checked = !!st.headless;
+    overlayToggle.checked = !!st.overlay;
     followToggle.checked = !!st.daemon;
     baseOnAppToggle.checked = !!st.base_on_app;
     baseFollowToggle.checked = !!st.base_follow;
@@ -2335,6 +2355,18 @@
       if (want) setTimeout(loadSettings, 1500);   // 拉起 SteamVR 要几秒，随后再确认
     }).catch(function () {
       loadSettings();
+    });
+  });
+
+  overlayToggle.addEventListener("change", function () {
+    var want = overlayToggle.checked;
+    rowOverlay.classList.add("busy");
+    act(want ? "overlay-on" : "overlay-off").then(function () {
+      rowOverlay.classList.remove("busy");
+      if (want) setTimeout(loadSettings, 1200);
+    }).catch(function () {
+      loadSettings();
+      rowOverlay.classList.remove("busy");
     });
   });
 

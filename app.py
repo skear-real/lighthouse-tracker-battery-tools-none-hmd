@@ -63,7 +63,7 @@ SETTINGS_FILE = data_dir() / "settings.json"
 # base_on_app   —— 基站随软件开启关闭（软件启动唤醒、关闭休眠，与 SteamVR 无关）
 # lang          —— 界面语言：zh / en / ja / ko
 DEFAULT_SETTINGS = {"headless": False, "base_follow": False, "base_on_app": False,
-                    "lang": "zh"}
+                    "overlay": False, "lang": "zh"}
 
 # 「免头显模式」只在本次运行期间有效，绝不落盘：
 # 每次启动都从「关闭」开始，read_settings() 用它覆盖磁盘上的值，
@@ -554,6 +554,7 @@ def settings_state() -> dict:
         "headless": bool(cfg.get("headless", False)),
         "base_follow": bool(cfg.get("base_follow", False)),
         "base_on_app": bool(cfg.get("base_on_app", False)),
+        "overlay": bool(cfg.get("overlay", False)),
         "lang": str(cfg.get("lang") or "zh"),
         "headless_busy": _headless_busy,
         "runtime_installed": vr_runtime_dir() is not None,
@@ -586,6 +587,20 @@ def settings_control(action: str = "") -> dict:
         write_settings(base_follow=True)
     elif action == "base-follow-off":
         write_settings(base_follow=False)
+    elif action == "overlay-on":
+        write_settings(overlay=True)
+        try:
+            from vr_overlay import enable_overlay
+            enable_overlay()
+        except Exception as exc:
+            log(f"settings: overlay enable failed: {exc}")
+    elif action == "overlay-off":
+        write_settings(overlay=False)
+        try:
+            from vr_overlay import disable_overlay
+            disable_overlay()
+        except Exception as exc:
+            log(f"settings: overlay disable failed: {exc}")
     elif action == "base-on-app-on":
         write_settings(base_on_app=True)
     elif action == "base-on-app-off":
@@ -1420,6 +1435,12 @@ def stop_spawned_vrserver() -> None:
 
 # --------------------------------------------------------------- 主流程
 def main() -> int:
+    # SteamVR 悬浮面板模式：独立进程，只创建 Dashboard 叠加层，不开窗口、不起 HTTP 服务。
+    # 必须放在 argparse 之前：--overlay 后面还可能跟 --preview 之类的调试参数。
+    if "--overlay" in sys.argv[1:]:
+        from vr_overlay import run_overlay
+        return run_overlay([a for a in sys.argv[1:] if a != "--overlay"])
+
     ap = argparse.ArgumentParser(description="Tracker Battery Tools（桌面应用）")
     ap.add_argument("--mock", action="store_true", help="演示数据")
     ap.add_argument("--port", type=int, default=None, help="固定本地服务端口（默认随机）")
@@ -1516,6 +1537,23 @@ def main() -> int:
     url = f"http://127.0.0.1:{port}/"
     write_instance(port)
     log(f"api server on {url} mock={args.mock} frozen={bool(getattr(sys, 'frozen', False))}")
+
+    # 悬浮面板看守：开关开着时，SteamVR 一起来（或软件启动时 SteamVR 已在跑）
+    # 就把面板进程拉起来；SteamVR 关闭后面板进程会自己退出。
+    def _overlay_watch() -> None:
+        try:
+            from vr_overlay import ensure_overlay_running
+        except Exception as exc:
+            log(f"overlay watcher unavailable: {exc}")
+            return
+        while True:
+            try:
+                ensure_overlay_running()
+            except Exception as exc:
+                log(f"overlay watch failed: {exc}")
+            time.sleep(5.0)
+
+    threading.Thread(target=_overlay_watch, daemon=True, name="overlay-watch").start()
 
     # 打开软件不主动唤醒 SteamVR：只起服务 + 开窗口，SteamVR 是否启动由用户决定。
     # 「无头显模式」开关由用户在设置面板里主动打开时才拉起 SteamVR。
