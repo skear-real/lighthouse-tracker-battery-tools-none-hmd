@@ -27,6 +27,15 @@ from pathlib import Path
 APP_DIR = Path(__file__).resolve().parent
 IDLE_EXIT = 75.0  # 界面超过这么久没有任何心跳，视为窗口已关闭，进程自动退出
 
+# 当前软件版本（发版时同步改 installer/setup.py 的 APP_VERSION 和仓库 latest.json 的 version）
+APP_VERSION = "1.1.1"
+# 版本信息放在仓库根目录 latest.json（发版时手动改 version / booth_url / notes），
+# 走 raw.githubusercontent.com：无需 token、无 API 限流；下载入口指向 Booth 商品页。
+GITHUB_REPO = "skear-real/lighthouse-tracker-battery-tools-none-hmd"
+LATEST_JSON_URL = f"https://raw.githubusercontent.com/{GITHUB_REPO}/main/latest.json"
+# Booth 商品页（下载入口兜底地址）：正常从 latest.json 的 booth_url 读，读不到时用这个
+BOOTH_FALLBACK_URL = "https://skear.booth.pm/items/9388714"
+
 BROWSER_CANDIDATES = [
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
     r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
@@ -204,6 +213,8 @@ def start_server(monitor, port: int | None = None):
     Handler.follow = follow_control
     Handler.settings = settings_control
     Handler.lighthouse = lighthouse_control
+    Handler.quit_close = close_app_windows
+    Handler.update = update_control
     httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     httpd.daemon_threads = True
     threading.Thread(target=httpd.serve_forever, daemon=True, name="api-server").start()
@@ -675,6 +686,68 @@ def lighthouse_control(action: str = "", address: str = "") -> dict:
         return result
 
     return {"ok": False, "error": f"未知动作：{action or '（空）'}"}
+
+
+# ------------------------------------------------------------------ 软件内更新
+# 检查 GitHub Releases 最新版本 -> 下载安装包 -> 拉起静默安装器覆盖替换。
+# 版本比较只看数字段：tag 形如 1.4.0 / v1.4.0 / ver1.4.0 都能解析。
+_update_state = {"latest": "", "body": "", "booth_url": ""}
+
+
+def _version_tuple(v: str) -> tuple[int, ...]:
+    import re
+    nums = re.findall(r"\d+", str(v))
+    return tuple(int(x) for x in nums[:4])
+
+
+def update_control(action: str = "") -> dict:
+    action = (action or "").strip().lower()
+    if action == "check":
+        return _update_check()
+    if action == "open":
+        return _update_open()
+    if action == "status":
+        return {"ok": True, "current": APP_VERSION, **_update_state}
+    return {"ok": False, "error": f"未知动作：{action or '（空）'}"}
+
+
+def _update_check() -> dict:
+    import urllib.request
+    try:
+        req = urllib.request.Request(LATEST_JSON_URL,
+                                     headers={"User-Agent": "TrackerBattery"})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            data = json.loads(r.read().decode("utf-8"))
+        latest = str(data.get("version") or "")
+        booth_url = str(data.get("booth_url") or "")
+        notes = str(data.get("notes") or "")
+        has_update = bool(latest) and _version_tuple(latest) > _version_tuple(APP_VERSION)
+        _update_state.update({"latest": latest, "body": notes, "booth_url": booth_url})
+        return {"ok": True, "current": APP_VERSION, "latest": latest,
+                "has_update": has_update, "body": notes, "booth_url": booth_url}
+    except Exception as exc:
+        return {"ok": False, "current": APP_VERSION,
+                "error": f"检查更新失败：{exc}"}
+
+
+def _update_open() -> dict:
+    """打开系统浏览器跳转到 Booth 商品页。
+
+    Booth 的下载链接需要登录 + 已购买，无法匿名自动下载，所以「下载」这一步
+    交给用户：跳转到 Booth 商品页，用户在 Booth 里自己下载安装包再安装。
+    """
+    import webbrowser
+    url = _update_state.get("booth_url") or ""
+    if not url:
+        info = _update_check()
+        url = info.get("booth_url") or ""
+    if not url:
+        url = BOOTH_FALLBACK_URL
+    try:
+        webbrowser.open(url)
+    except Exception as exc:
+        return {"ok": False, "error": f"无法打开浏览器：{exc}"}
+    return {"ok": True, "url": url}
 
 
 def autostart(mode: str) -> int:

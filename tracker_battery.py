@@ -416,6 +416,8 @@ class Handler(BaseHTTPRequestHandler):
     follow = None            # 桌面端注入：(action) -> dict，处理跟随开关
     settings = None          # 桌面端注入：(action) -> dict，处理设置面板
     lighthouse = None        # 桌面端注入：(action, address) -> dict，处理基站电源控制
+    quit_close = None        # 桌面端注入：应用内点「退出」而浏览器拒绝脚本关窗时的兜底收窗
+    update = None            # 桌面端注入：(action) -> dict，处理软件内更新 check/open/status
     server_version = "TrackerBattery/1.0"
 
     def log_message(self, fmt, *args):  # 静音访问日志
@@ -428,6 +430,27 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
+
+    def do_POST(self):  # noqa: N802
+        # navigator.sendBeacon 发的是 POST：窗口关闭 / 点「退出软件」时前端打 /api/quit，
+        # 让桌面端看门狗立即退出（否则要等 75 秒心跳超时，基站休眠也会跟着拖后）。
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+            if length > 0:
+                self.rfile.read(min(length, 8192))
+        except Exception:
+            pass
+        path = self.path.split("?")[0]
+        if path == "/api/quit":
+            Handler.last_hit = 0.0
+            if "close=1" in self.path and Handler.quit_close:
+                try:
+                    Handler.quit_close()
+                except Exception:
+                    pass
+            self._send(200, b"ok", "text/plain; charset=utf-8")
+            return
+        self._send(404, b"not found", "text/plain; charset=utf-8")
 
     def do_GET(self):  # noqa: N802
         path = self.path.split("?")[0]
@@ -465,6 +488,20 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, json.dumps(data, ensure_ascii=False).encode("utf-8"),
                        "application/json; charset=utf-8")
             return
+        if path == "/api/update":
+            # 软件内更新：check 检查新版本 / download 下载 / apply 应用 / status 进度
+            import urllib.parse
+
+            query = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+            action = (query.get("action") or [""])[0]
+            try:
+                data = Handler.update(action) if Handler.update else {"ok": False,
+                                                                       "error": "不支持"}
+            except Exception as exc:
+                data = {"ok": False, "error": str(exc)}
+            self._send(200, json.dumps(data, ensure_ascii=False).encode("utf-8"),
+                       "application/json; charset=utf-8")
+            return
         if path == "/api/lighthouse":
             # 基站蓝牙电源控制：scan / power-on / power-off / 查询某台状态
             import urllib.parse
@@ -487,7 +524,13 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/quit":
             # 窗口关闭时前端用 sendBeacon 打这个点：把 last_hit 归零，让桌面端看门狗
             # 立即退出（进 finally 休眠基站），不用等 75 秒心跳超时。
+            # close=1：应用内「退出软件」在窗口没被脚本关掉时的兜底，由桌面端直接收窗。
             Handler.last_hit = 0.0
+            if "close=1" in self.path and Handler.quit_close:
+                try:
+                    Handler.quit_close()
+                except Exception:
+                    pass
             self._send(200, b"ok", "text/plain; charset=utf-8")
             return
         if path in ("/", "/index.html"):

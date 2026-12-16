@@ -10,6 +10,9 @@
     ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
     : m;
   document.documentElement.setAttribute("data-theme", d);
+  if (!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+    document.documentElement.classList.add("anim");
+  }
 } catch (e) {} })();
 </script>
 <title>Tracker Battery Tools</title>
@@ -32,6 +35,11 @@
     --unknown:#c7c7cc;
     --accent:#007aff;
     --track:rgba(120,120,128,.16);
+    --sheen:#0a84ff;
+    --glow:rgba(10,132,255,.12);
+    --sb-thumb:rgba(60,60,67,.24);
+    --sb-thumb-hover:rgba(60,60,67,.38);
+    --sb-thumb-active:rgba(60,60,67,.5);
     --shadow:0 1px 1px rgba(0,0,0,.03),0 6px 18px -14px rgba(0,0,0,.30);
     --shadow-lift:0 2px 6px rgba(0,0,0,.05),0 14px 30px -18px rgba(0,0,0,.35);
     color-scheme:light;
@@ -53,6 +61,11 @@
     --unknown:#48484a;
     --accent:#0a84ff;
     --track:rgba(120,120,128,.32);
+    --sheen:#8ec5ff;
+    --glow:rgba(10,132,255,.17);
+    --sb-thumb:rgba(255,255,255,.22);
+    --sb-thumb-hover:rgba(255,255,255,.36);
+    --sb-thumb-active:rgba(255,255,255,.48);
     --shadow:0 1px 1px rgba(0,0,0,.5);
     --shadow-lift:0 2px 10px rgba(0,0,0,.6);
     color-scheme:dark;
@@ -66,20 +79,28 @@
     -webkit-font-smoothing:antialiased;letter-spacing:-.005em;
     transition:background .28s ease,color .28s ease;
   }
+  /* ---------- 滚动条：跟随主题的细胶囊，无箭头、无底色，和圆角卡片一致 ---------- */
+  ::-webkit-scrollbar{width:12px;height:12px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{
+    background:var(--sb-thumb);border-radius:999px;
+    border:4px solid transparent;background-clip:content-box;min-height:44px}
+  ::-webkit-scrollbar-thumb:hover{
+    background:var(--sb-thumb-hover);background-clip:content-box}
+  ::-webkit-scrollbar-thumb:active{
+    background:var(--sb-thumb-active);background-clip:content-box}
+  ::-webkit-scrollbar-button{display:none;width:0;height:0}
+  ::-webkit-scrollbar-corner{background:transparent}
+  /* 设置面板的滚动条再窄一点（10px 轨道里 4px 胶囊） */
+  .sheet-body::-webkit-scrollbar{width:10px}
+  .sheet-body::-webkit-scrollbar-thumb{border-width:3px}
   .wrap{max-width:1120px;margin:0 auto;padding:26px 24px 22px;min-height:100vh;
     display:flex;flex-direction:column}
 
   /* ---------- header ---------- */
   header{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
-  .brand{display:flex;align-items:center;gap:13px}
-  .logo{
-    width:46px;height:46px;border-radius:13px;display:grid;place-items:center;
-    background:linear-gradient(160deg,#0a84ff,#0060df);
-    box-shadow:0 6px 16px -8px rgba(0,122,255,.7),inset 0 1px 0 rgba(255,255,255,.28);
-  }
-  .logo svg{width:24px;height:24px;stroke:#fff;stroke-width:1.8}
-  h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.028em;line-height:1.15}
-  .sub{margin:4px 0 0;font-size:13px;color:var(--txt-mute);letter-spacing:-.005em}
+  .brand{display:flex;align-items:center}
+  h1{margin:0;font-family:"Bahnschrift","Segoe UI Variable Display","Segoe UI",sans-serif;font-size:27px;font-weight:600;letter-spacing:.012em;line-height:1.15}
   .tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto}
 
   .pill{
@@ -138,7 +159,8 @@
 
   /* ---------- stats ---------- */
   .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
-  .stat{padding:13px 15px;border-radius:16px;background:var(--panel);box-shadow:var(--shadow)}
+  .stat{padding:13px 15px;border-radius:16px;background:var(--panel);box-shadow:var(--shadow);
+    display:flex;flex-direction:column;justify-content:center}
   .stat .k{font-size:11.5px;color:var(--txt-mute);letter-spacing:.01em}
   .stat .v{margin-top:5px;font-size:25px;font-weight:600;letter-spacing:-.03em;
     font-variant-numeric:tabular-nums;line-height:1.08}
@@ -146,14 +168,16 @@
     letter-spacing:0}
   .stat.bad .v{color:var(--low)}
   .stat.good .v{color:var(--ok)}
-  /* 「全部」时第二张卡改装成四项拆分：追踪器 / 手柄 / 基站 / 头显 */
-  .stat .bd{display:none;margin-top:5px;height:32px;align-items:center;gap:11px;
-    font-variant-numeric:tabular-nums;flex-wrap:wrap}
+  /* 「全部」时第二张卡改装成四项拆分：追踪器 / 基站 / 手柄 / 头显（2×2 网格，不折行） */
+  .stat .bd{display:none;margin-top:7px;grid-template-columns:1fr 1fr;
+    grid-template-rows:auto auto;gap:7px 12px;align-items:baseline;
+    font-variant-numeric:tabular-nums}
   .stat.split .v{display:none}
-  .stat.split .bd{display:flex}
-  .stat .bd .bi{display:inline-flex;align-items:baseline;gap:3px;white-space:nowrap}
-  .stat .bd b{font-size:17px;font-weight:600;letter-spacing:-.02em}
-  .stat .bd i{font-style:normal;font-size:10.5px;color:var(--txt-mute)}
+  .stat.split .bd{display:grid}
+  .stat .bd .bi{display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap;min-width:0}
+  .stat .bd b{font-size:16px;font-weight:600;letter-spacing:-.02em}
+  .stat .bd i{font-style:normal;font-size:10.5px;color:var(--txt-mute);
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
   /* ---------- filters ---------- */
   .filterbar{display:flex;align-items:center;gap:8px;margin:16px 0 12px;flex-wrap:wrap}
@@ -347,9 +371,12 @@
   /* 金色 VALVE 胶囊标：valve 出品的头显/手柄用 */
   .brandlogo.valve{display:inline-block;width:42px;height:14px;
     background-image:url("data:image/png;base64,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")}
+  .brandlogo.slimevr{display:inline-block;width:32px;height:17px;
+    background-image:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADEAAAAaCAYAAAAe97TpAAAE5UlEQVR42t3Xe0xTdxQH8O+57b30cVuhre0YwgwycDEx+2MR1Lns303UqdiJi85Hspklmxjna4vLHHEuEw1M94eJ/6jJJr7JIFlczKKCNmIWk2VBjJmTp6AU6Pt5z/4oxVKBFoeJ7PzV5v567/n0nN+59xJe0PhydT1P12WDQACANtc9v0WbvWn3yUU/J68VXlREMOpv7/F24KG3A8yMPGOBNhj1//TtuitrpwziwMKy101a63uZGuvybu8DMDOyNBaEIsETRze3liSuJUyBOPjhzcW9/o76bP0rICK0ue75D5616yZUiYtb/IVnP+uZ87ySTHX+bcfnNVi1M0pdoX4whlrrMFvSRlzc4i9s7PrlqqPryvVjH99/43kA0jn/tuPzGnxhb63CCgBg77X6yrQQ8QvkyPm2XGOBsaWv+er+tdfKJxuQeP7xIPsXLP1E4SgAQFJnbOajnDkuIvECAgno9XUi1zBrzAkx0aha61h6rbO+MUfOt/kjHnhCLuQaZ2nHg1AFOT0hFxixTX7oevPCMRHMTI2d9b/HAW2uex6jOK282/sAmRlmhCLBE3tWN+xj5oxnBQyGnXW5xvzpj/3d8IbcRwIRT5U7OJASEoj4h1uqz99TOiqCmWm3ve5cjmHmy3HAioJVc3aefOuUVTujNA6x6LK/2Gm/8Cs3su5ZAGadDY98XZDFzDX7apd8WnmqdHtICVamgiS31FOIOMAm5ywXSDUMWPgdtSVOifjczjHMfHtnzYWGdCDMTAfW31iWDEi8A1f+/O5XqSDJLRU8zJYRiN3v150eC5A87hIh3/z420cpS1CDrIfu9lqz1joqIBHiDXtqFVaQZyzQtvQ1X01e4w4O+MAMADhyq7l4BCLC4WKA0OvrxOLcVXOTAcmQdvff3Q+97ZDU2p5UBqogp06Sv293339kFKeVjwZIbJku9z9dQ70fTT6uEoS7PPTZExp4dWTJq9m0w37+8v51jfZ0+pur2XRg/Y1lE9kTXM2mdNftsJ+/3LSL85KP7S2/VHFo/U2u2fgHby87d3tKPHYkx7GNd0oGlcEbakFEh/v+i/sAOJGYkohNc4vuMmK7Qi8apiaCKsjJQ9MpS2P5f7ST+ll/yMw03vvIma39swUlTACwssbaCkAZ/ieJlEmtTKoEz2ztn/3AeadI4VjVfNHBImaiUMQ/X6GxK6lwuAQMFQAIJDpAT+a9RtA4QBQFAL2kv5snF7aIqliTr6yxthJRJFXiX6+5xJkaMwgEiidctcGxRImy2hcdLAqGAwviCSocLtGrjVlEMW+mxjL88j4Z0R94DHdowENDlRJIdGhUmiZ9htwSx5X9YPvrqRvuytPeXGO+jkgA7bJfqFMAUaPSvCOQkHaS3rArfud/8n2MtbJoGFF0vWRIeY1EnFaUa2TJ8GciagSiesMtJhLGTNAbdiEYDQwSoBCpW2noiKjKuC7gSd6yaHJAEKKjJeQJ9BWDeHj/BZXgcKtFWSmUVJI5jpRFA/SS8SlkMgrAHrPWFmunyg8us0AqOAO9HgLCROpWSSU1xROURZNjRcH8JqMeUdvn9GiyJwtXs6nqtmORwrF+9QT6ioMceDOqKK9JKsksi8ZRUfHo9XWC9qxu2AewVDZzcfVLFoSeR6L/BefyO0sSUQDBpsuBL+IGM0ACrfsX2x+6PoBRUOAAAAAASUVORK5CYII=")}
   [data-theme="light"] .brandlogo.vive{filter:brightness(.88) saturate(1.3)}
   [data-theme="light"] .brandlogo.tundra{filter:brightness(.92) saturate(1.15)}
   [data-theme="light"] .brandlogo.valve{filter:brightness(.9) saturate(1.2)}
+  [data-theme="light"] .brandlogo.slimevr{filter:brightness(.88) saturate(1.15)}
 
 
   .empty{
@@ -404,8 +431,9 @@
      缩放入场就以这个点为原点，看上去是从齿轮里"长"出来的 */
   .sheet{
     position:fixed;left:0;top:0;
-    width:min(396px,calc(100vw - 24px));max-height:calc(100vh - 96px);overflow:auto;
-    background:var(--panel);border-radius:22px;padding:4px 0 16px;
+    width:min(396px,calc(100vw - 24px));max-height:calc(100vh - 96px);
+    overflow:hidden;display:flex;flex-direction:column;
+    background:var(--panel);border-radius:22px;padding:4px 0 14px;
     box-shadow:0 26px 64px -24px rgba(0,0,0,.5),0 0 0 .5px var(--line);
     transform-origin:var(--ox,88%) var(--oy,-14px);
     transform:scale(.9);opacity:0;
@@ -415,7 +443,8 @@
   }
   .sheet-mask.in .sheet{transform:none;opacity:1}
   .sheet-head{display:flex;align-items:center;justify-content:space-between;
-    padding:12px 18px 4px}
+    padding:12px 18px 4px;flex:0 0 auto}
+  .sheet-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
   .sheet-head h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.022em}
   .sheet-x{width:28px;height:28px;border:0;border-radius:50%;cursor:pointer;
     background:var(--seg-bg);color:var(--txt-dim);display:inline-flex;
@@ -466,23 +495,87 @@
     .grid{grid-template-columns:1fr}
     h1{font-size:22px}
   }
+
+  /* ---------- 启动 / 退出动画 ---------- */
+  html[data-theme="light"]{background:#f2f2f7}
+  html[data-theme="dark"]{background:#000}
+  #splash{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;overflow:hidden;background:var(--bg);
+    transition:opacity .5s ease,visibility 0s linear .5s;
+    animation:spFailsafe 0s linear 8s forwards}
+  #splash::before{content:"";position:absolute;left:50%;top:44%;
+    width:min(680px,94vw);height:min(400px,60vh);transform:translate(-50%,-50%);pointer-events:none;
+    background:radial-gradient(closest-side,var(--glow),transparent 72%);opacity:.7}
+  html.anim #splash::before{animation:spGlow 1.25s ease 100ms both}
+  #splash.out{opacity:0;visibility:hidden;pointer-events:none}
+  @keyframes spFailsafe{to{opacity:0;visibility:hidden}}
+  @keyframes spGlow{0%{opacity:0}55%{opacity:1}100%{opacity:.7}}
+  /* 极简流光：纯字标淡入上浮 + 字距收窄，一道淡蓝高光扫过；下方「正在读取设备…」+ 细线流光 */
+  .sp-title{position:relative;font-family:"Bahnschrift","Segoe UI Variable Display","Segoe UI",sans-serif;
+    font-size:34px;font-weight:600;letter-spacing:.02em;line-height:1.2;color:var(--txt);
+    white-space:nowrap}
+  html.anim .sp-title{animation:spTitleIn .95s cubic-bezier(.22,1,.36,1) 80ms both}
+  @keyframes spTitleIn{from{opacity:0;transform:translateY(13px);letter-spacing:.12em}
+    to{opacity:1;transform:none;letter-spacing:.02em}}
+  .sp-title span{display:inline-block;background:linear-gradient(100deg,var(--txt) 0%,var(--txt) 36%,
+    var(--sheen) 50%,var(--txt) 64%,var(--txt) 100%);background-size:260% 100%;background-position:0% 0;
+    -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+  html.anim .sp-title span{background-position:100% 0;
+    animation:spSheen 1.35s ease 620ms both}
+  @keyframes spSheen{from{background-position:100% 0}to{background-position:0% 0}}
+  .sp-sub{position:relative;margin-top:15px;font-size:12.5px;letter-spacing:.16em;
+    color:var(--txt-mute);opacity:.9}
+  html.anim .sp-sub{animation:spSub .7s ease 320ms both}
+  @keyframes spSub{from{opacity:0;transform:translateY(6px)}to{opacity:.9;transform:none}}
+  .sp-line{position:relative;margin-top:26px;width:150px;height:2px;border-radius:999px;
+    overflow:hidden;background:var(--track)}
+  html.anim .sp-line{animation:spLine .65s cubic-bezier(.22,1,.36,1) 240ms both}
+  @keyframes spLine{from{opacity:0;transform:scaleX(.2)}to{opacity:1;transform:none}}
+  .sp-line i{position:absolute;left:0;top:0;bottom:0;width:42%;border-radius:999px;
+    background:var(--accent);opacity:.92}
+  html.anim .sp-line i{animation:spRun 1.05s cubic-bezier(.65,0,.35,1) 430ms infinite}
+  @keyframes spRun{from{transform:translateX(-110%)}to{transform:translateX(350%)}}
+  /* 揭幕：主界面各块错峰上浮淡入（只播一次，之后卡片刷新不再重播） */
+  html.anim .wrap{transition:opacity .42s cubic-bezier(.4,0,.2,1),
+    transform .42s cubic-bezier(.4,0,.2,1),filter .42s cubic-bezier(.4,0,.2,1)}
+  html.anim body.booting:not(.booted) .wrap > *{opacity:0}
+  html.anim body.booted .wrap > *{animation:rise .58s cubic-bezier(.22,1,.36,1) both;
+    animation-delay:calc(60ms + var(--i,0) * 55ms)}
+  .wrap > :nth-child(1){--i:0}
+  .wrap > :nth-child(2){--i:1}
+  .wrap > :nth-child(3){--i:2}
+  .wrap > :nth-child(4){--i:3}
+  .wrap > :nth-child(5){--i:4}
+  .wrap > :nth-child(6){--i:5}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  /* 退出：整体收拢、轻微模糊、淡出，随后窗口关闭 */
+  body.exiting{overflow:hidden}
+  body.exiting .wrap{opacity:0;transform:translateY(-10px) scale(.985);filter:blur(6px);
+    pointer-events:none}
+  .upd-bar{height:6px;border-radius:3px;background:var(--seg-bg);overflow:hidden;margin-top:6px}
+  .upd-fill{height:100%;width:0;background:var(--accent);transition:width .3s ease}
+  .quit-btn{flex:0 0 auto;margin:10px 20px 2px;width:calc(100% - 40px);height:42px;
+    border:0;border-radius:12px;
+    font:inherit;font-size:14px;font-weight:600;letter-spacing:-.005em;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    color:var(--low);background:var(--seg-bg);
+    transition:background .18s,transform .12s,opacity .18s}
+  .quit-btn svg{width:15px;height:15px;stroke:currentColor;stroke-width:2;fill:none;
+    stroke-linecap:round}
+  .quit-btn:hover{background:color-mix(in srgb,var(--low) 12%,var(--seg-bg))}
+  .quit-btn:active{transform:scale(.985);opacity:.82}
 </style>
 </head>
 <body>
+<div id="splash" aria-hidden="true">
+  <div class="sp-title"><span>Tracker Battery Tools</span></div>
+  <div class="sp-sub" data-i18n="sp.loading">正在读取设备…</div>
+  <div class="sp-line"><i></i></div>
+</div>
 <div class="wrap">
   <header>
     <div class="brand">
-      <span class="logo" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7">
-          <rect x="4" y="3" width="16" height="18" rx="4"/>
-          <circle cx="12" cy="10.5" r="2.6"/>
-          <path d="M9 17h6"/>
-        </svg>
-      </span>
-      <div>
-        <h1>tracker battery tools</h1>
-        <p class="sub">VIVE Tracker / Tundra Tracker · via SteamVR</p>
-      </div>
+      <h1>Tracker Battery Tools</h1>
     </div>
     <div class="tools">
       <span class="pill" id="status"><span class="dot"></span><span id="statusText" data-i18n="status.connecting">连接中…</span></span>
@@ -506,11 +599,11 @@
 
   <div class="filterbar">
     <span class="lbl" data-i18n="filter.label">显示</span>
-    <button class="chip" data-filter="tracker" aria-pressed="true" data-i18n="filter.tracker">追踪器</button>
-    <button class="chip" data-filter="controller" aria-pressed="false" data-i18n="filter.controller">手柄</button>
+    <button class="chip" data-filter="all" aria-pressed="true" data-i18n="filter.all">全部</button>
+    <button class="chip" data-filter="tracker" aria-pressed="false" data-i18n="filter.tracker">追踪器</button>
     <button class="chip" data-filter="base" aria-pressed="false" data-i18n="filter.base">基站</button>
+    <button class="chip" data-filter="controller" aria-pressed="false" data-i18n="filter.controller">手柄</button>
     <button class="chip" data-filter="hmd" aria-pressed="false" data-i18n="filter.hmd">头显</button>
-    <button class="chip" data-filter="all" aria-pressed="false" data-i18n="filter.all">全部</button>
     <span class="grow"></span>
     <button class="all-btn wake" id="wakeAll" type="button" title="一键唤醒全部基站" data-i18n-title="all.wakeTitle">
       <svg viewBox="0 0 24 24"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/></svg>
@@ -537,6 +630,7 @@
       </button>
     </div>
 
+    <div class="sheet-body">
     <div class="sheet-sec" data-i18n="sec.lang">语言</div>
     <div class="langgrid" id="langSeg" role="group" aria-label="语言" data-i18n-title="sec.lang">
       <button type="button" data-lang="zh" aria-pressed="true">中文</button>
@@ -643,7 +737,25 @@
       <div class="row ro"><span class="rl" id="footnote">电量低于 20% 会标红提示</span></div>
     </div>
 
+    <div class="sheet-sec" data-i18n="sec.update">软件更新</div>
+    <div class="group">
+      <div class="row ro"><span class="rl" data-i18n="upd.current">当前版本</span><span class="rv" id="updCurrent">--</span></div>
+      <div class="row ro" id="updLatestRow" hidden><span class="rl" data-i18n="upd.latest">最新版本</span><span class="rv" id="updLatest">--</span></div>
+      <div class="row">
+        <div class="rt">
+          <div class="rl" id="updStatus" data-i18n="upd.idle">检查是否有新版本</div>
+          <div class="rd" id="updDetail" hidden></div>
+        </div>
+        <button class="all-btn wake" id="updBtn" type="button" data-i18n="upd.check">检查更新</button>
+      </div>
+    </div>
+
     <p class="sheet-tip" id="sheetTip" data-i18n="tip.default">四项设置都会被记住，下次打开窗口继续生效。免头显只在没有接真实头显时启用，接上头显后会自动让开。</p>
+    </div>
+    <button class="quit-btn" id="quitBtn" type="button">
+      <svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.4 6.9a8 8 0 1 0 11.2 0"/></svg>
+      <span data-i18n="btn.quit">退出软件</span>
+    </button>
   </div>
 </div>
 
@@ -668,6 +780,8 @@
       "btn.refreshTitle": "立即刷新 (R)",
       "btn.settings": "设置",
       "btn.closeSettings": "关闭设置",
+      "btn.quit": "退出软件",
+      "sp.loading": "正在读取设备…",
       "filter.label": "显示",
       "filter.tracker": "追踪器",
       "filter.controller": "手柄",
@@ -800,7 +914,19 @@
       "note.source": "数据来源：SteamVR 运行时（OpenVR · Prop_DeviceBatteryPercentage）",
       "tip.default": "四项设置都会被记住，下次打开窗口继续生效。免头显只在没有接真实头显时启用，接上头显后会自动让开。",
       "tip.busy": "正在以空头显方式启动 SteamVR，约十几秒后设备才会枚举出来…",
-      "tip.noRuntime": "没有检测到 SteamVR 运行时，装好 SteamVR 之后这两个开关才有意义。"
+      "tip.noRuntime": "没有检测到 SteamVR 运行时，装好 SteamVR 之后这两个开关才有意义。",
+      "sec.update": "软件更新",
+      "upd.current": "当前版本",
+      "upd.latest": "最新版本",
+      "upd.idle": "检查是否有新版本",
+      "upd.check": "检查更新",
+      "upd.checking": "正在检查…",
+      "upd.none": "已是最新版本",
+      "upd.found": "发现新版本 v{ver}",
+      "upd.booth": "前往 Booth 下载",
+      "upd.opened": "已在浏览器打开 Booth 下载页",
+      "upd.failed": "检查更新失败（网络不可达）"
+
     },
     en: {
       "status.connecting": "Connecting…",
@@ -808,6 +934,8 @@
       "btn.refreshTitle": "Refresh now (R)",
       "btn.settings": "Settings",
       "btn.closeSettings": "Close settings",
+      "btn.quit": "Quit app",
+      "sp.loading": "Reading devices…",
       "filter.label": "Show",
       "filter.tracker": "Trackers",
       "filter.controller": "Controllers",
@@ -940,7 +1068,19 @@
       "note.source": "Source: SteamVR runtime (OpenVR · Prop_DeviceBatteryPercentage)",
       "tip.default": "All settings are remembered for next time. Headset-less mode only applies when no real headset is connected, and steps aside once one is.",
       "tip.busy": "Starting SteamVR with a null headset. Devices appear in about 10-20 seconds…",
-      "tip.noRuntime": "SteamVR runtime not found. These switches only matter once SteamVR is installed."
+      "tip.noRuntime": "SteamVR runtime not found. These switches only matter once SteamVR is installed.",
+      "sec.update": "Software update",
+      "upd.current": "Current version",
+      "upd.latest": "Latest version",
+      "upd.idle": "Check for a new version",
+      "upd.check": "Check for updates",
+      "upd.checking": "Checking…",
+      "upd.none": "You're up to date",
+      "upd.found": "New version v{ver} available",
+      "upd.booth": "Open Booth download page",
+      "upd.opened": "Opened Booth download page in browser",
+      "upd.failed": "Update check failed (network unreachable)"
+
     },
     ja: {
       "status.connecting": "接続中…",
@@ -948,6 +1088,8 @@
       "btn.refreshTitle": "今すぐ更新 (R)",
       "btn.settings": "設定",
       "btn.closeSettings": "設定を閉じる",
+      "btn.quit": "アプリを終了",
+      "sp.loading": "デバイスを読み込み中…",
       "filter.label": "表示",
       "filter.tracker": "トラッカー",
       "filter.controller": "コントローラー",
@@ -1080,7 +1222,19 @@
       "note.source": "データ元：SteamVR ランタイム（OpenVR · Prop_DeviceBatteryPercentage）",
       "tip.default": "設定はすべて記憶され、次回も有効です。ヘッドセットなしモードは実機のヘッドセット未接続時のみ有効で、接続すると自動的に解除されます。",
       "tip.busy": "空のヘッドセットで SteamVR を起動しています。デバイスの認識まで十数秒かかります…",
-      "tip.noRuntime": "SteamVR ランタイムが見つかりません。SteamVR をインストールすると有効になります。"
+      "tip.noRuntime": "SteamVR ランタイムが見つかりません。SteamVR をインストールすると有効になります。",
+      "sec.update": "ソフトウェア更新",
+      "upd.current": "現在のバージョン",
+      "upd.latest": "最新バージョン",
+      "upd.idle": "新しいバージョンを確認",
+      "upd.check": "更新を確認",
+      "upd.checking": "確認中…",
+      "upd.none": "最新バージョンです",
+      "upd.found": "新バージョン v{ver} があります",
+      "upd.booth": "Booth でダウンロード",
+      "upd.opened": "Booth のダウンロードページを開きました",
+      "upd.failed": "更新の確認に失敗（ネットワーク不可）"
+
     },
     ko: {
       "status.connecting": "연결 중…",
@@ -1088,6 +1242,8 @@
       "btn.refreshTitle": "지금 새로고침 (R)",
       "btn.settings": "설정",
       "btn.closeSettings": "설정 닫기",
+      "btn.quit": "앱 종료",
+      "sp.loading": "기기를 읽는 중…",
       "filter.label": "표시",
       "filter.tracker": "트래커",
       "filter.controller": "컨트롤러",
@@ -1220,7 +1376,19 @@
       "note.source": "데이터 출처: SteamVR 런타임(OpenVR · Prop_DeviceBatteryPercentage)",
       "tip.default": "모든 설정은 기억되어 다음에 열 때도 적용됩니다. 헤드셋 없이 모드는 실제 헤드셋이 없을 때만 적용되며, 연결되면 자동으로 해제됩니다.",
       "tip.busy": "빈 헤드셋으로 SteamVR을 시작하는 중입니다. 기기 인식까지 10여 초 걸립니다…",
-      "tip.noRuntime": "SteamVR 런타임을 찾을 수 없습니다. SteamVR을 설치해야 이 스위치가 의미가 있습니다."
+      "tip.noRuntime": "SteamVR 런타임을 찾을 수 없습니다. SteamVR을 설치해야 이 스위치가 의미가 있습니다.",
+      "sec.update": "소프트웨어 업데이트",
+      "upd.current": "현재 버전",
+      "upd.latest": "최신 버전",
+      "upd.idle": "새 버전 확인",
+      "upd.check": "업데이트 확인",
+      "upd.checking": "확인 중…",
+      "upd.none": "최신 버전입니다",
+      "upd.found": "새 버전 v{ver} 사용 가능",
+      "upd.booth": "Booth에서 다운로드",
+      "upd.opened": "브라우저에서 Booth 다운로드 페이지를 열었습니다",
+      "upd.failed": "업데이트 확인 실패 (네트워크 불가)"
+
     }
   };
 
@@ -1326,11 +1494,11 @@
   var rate = 1500;
   var timer = null;
   var lastData = null;
-  var filter = "tracker";   // 默认只看追踪器
-  // 支持 URL hash 深链：#base / #tracker / #controller / #hmd / #all（方便调试与直接打开）
+  var filter = "all";   // 默认显示全部，筛选栏里「全部」排在最左
+  // 支持 URL hash 深链：#all / #tracker / #base / #controller / #hmd（方便调试与直接打开）
   (function () {
     var h = (location.hash || "").replace("#", "");
-    if (["tracker", "controller", "base", "hmd", "all"].indexOf(h) >= 0) filter = h;
+    if (["all", "tracker", "base", "controller", "hmd"].indexOf(h) >= 0) filter = h;
   })();
   var history = new Map(); // serial -> [pct,...]
   var lastPctMap = new Map();  // serial -> 上一次电量，只有变过才记曲线点
@@ -1390,7 +1558,7 @@
   try {
     var savedRate = localStorage.getItem("tb_rate");
     if (savedRate !== null) rate = parseInt(savedRate, 10) || 0;
-    // 筛选不做持久化：每次打开都从「追踪器」开始，避免残留记忆盖掉默认值
+    // 筛选不做持久化：每次打开都从「全部」开始，避免残留记忆盖掉默认值
   } catch (e) { /* ignore */ }
 
   /* ----------------------------- 统计 -------------------------------- */
@@ -1487,15 +1655,15 @@
       { k: t("stat.connected"), v: String(s.count), u: t("unit.devices", { n: s.count }), cls: "" },
       { k: split ? t("stat.category") : t(meta.k, { n: picked }),
         v: String(picked), u: t(meta.u, { n: picked }), cls: "", split: split,
-        nums: [String(s.trackers), String(s.controllers), String(s.bases), String(s.headsets)] },
+        nums: [String(s.trackers), String(s.bases), String(s.controllers), String(s.headsets)] },
       { k: t("stat.min"), v: s.min === null ? "--" : String(s.min),
         u: s.min === null ? "" : "%", cls: (s.min !== null && s.min < LOW) ? " bad" : "" },
       { k: t("stat.low"), v: String(s.low), u: t("unit.devices", { n: s.low }), cls: s.low > 0 ? " bad" : " good" }
     ];
     if (!statNodes) {
       var BD = [
-        t("cat.tracker", { n: 2 }), t("cat.controller", { n: 2 }),
-        t("cat.base", { n: 2 }), t("cat.hmd", { n: 2 })
+        t("cat.tracker", { n: 2 }), t("cat.base", { n: 2 }),
+        t("cat.controller", { n: 2 }), t("cat.hmd", { n: 2 })
       ];
       statsEl.innerHTML = cards.map(function (c, i) {
         return '<div class="stat"><div class="k"></div>' +
@@ -1530,6 +1698,7 @@
     if (d.ble_only) return "valve";
     var s = ((d.model || "") + " " + (d.manufacturer || "")).toLowerCase();
     if (s.indexOf("tundra") >= 0) return "tundra";
+    if (s.indexOf("slime") >= 0) return "slimevr";
     if (s.indexOf("valve") >= 0) return "valve";   // valve 头显/手柄（Index/Deckard 等）用 VALVE 标
     if (s.indexOf("vive") >= 0 || s.indexOf("htc") >= 0) return "vive";
     return "";
@@ -2051,7 +2220,7 @@
         empty.className = "empty";
         grid.appendChild(empty);
       }
-      var f = ["tracker", "controller", "base", "hmd", "all"].indexOf(filter) >= 0 ? filter : "all";
+      var f = ["all", "tracker", "base", "controller", "hmd"].indexOf(filter) >= 0 ? filter : "all";
       var eTitle = esc(t("empty." + f + ".title"));
       var eA = esc(t("empty." + f + ".a"));
       var eB = esc(t("empty." + f + ".b"));
@@ -2134,8 +2303,10 @@
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function (data) {
         render(data);
+        readyForBoot();
       })
       .catch(function () {
+        readyForBoot();
         // 连不上本地服务：显示「未连接」状态，不再切演示数据。
         render({ ok: false, ts: Date.now(), mock: false,
                  steamvr: { running: false, runtime_installed: true,
@@ -2151,6 +2322,55 @@
   function restart() {
     if (timer) clearInterval(timer);
     timer = rate > 0 ? setInterval(poll, rate) : null;
+  }
+
+  /* ----------------------------- 启动 / 退出动画 ----------------------------
+     启动：页面自带 #splash（见 body 开头），首屏数据到达后按最短展示时长揭幕，
+     主界面各块错峰上浮淡入（只播一次）。
+     退出：设置里的「退出软件」或 Ctrl+Q：先播退场动画再关窗口；若浏览器不允许
+     脚本关窗（普通标签页打开），改由桌面端收窗并退出。 */
+  var bootT0 = performance.now();
+  var booted = false, firstReady = false, exiting = false;
+  function revealSplash() {
+    if (booted) return;
+    booted = true;
+    document.body.classList.add("booted");
+    var sp = $("splash");
+    if (!sp) return;
+    sp.classList.add("out");
+    setTimeout(function () {
+      if (sp && sp.parentNode) sp.parentNode.removeChild(sp);
+    }, 1000);
+  }
+  function readyForBoot() {
+    if (firstReady) return;
+    firstReady = true;
+    var left = Math.max(0, 820 - (performance.now() - bootT0));
+    setTimeout(revealSplash, left);
+  }
+  setTimeout(revealSplash, 2600);   // 兜底：首屏数据迟迟不来也要揭幕
+  if (document.documentElement.classList.contains("anim")) {
+    document.body.classList.add("booting");
+  }
+
+  function quitApp() {
+    if (exiting) return;
+    exiting = true;
+    try { var m = $("settingsMask"); if (m && !m.hidden) closeSheet(); } catch (e) {}
+    try { if (timer) { clearInterval(timer); timer = null; } } catch (e) {}
+    document.body.classList.add("exiting");
+    var reduce = false;
+    try { reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+    setTimeout(function () {
+      // 先通知桌面端：立即退出（看门狗不再等 75 秒心跳），再关窗口
+      try { navigator.sendBeacon("/api/quit"); } catch (e) {}
+      try { window.close(); } catch (e) {}
+      // 脚本关窗被拦（普通浏览器标签页）：让桌面端收窗并退出
+      setTimeout(function () {
+        if (document.hidden) return;
+        try { fetch("/api/quit?close=1", { cache: "no-store" }).catch(function () {}); } catch (e) {}
+      }, 420);
+    }, reduce ? 30 : 420);
   }
 
   /* ----------------------------- 交互 -------------------------------- */
@@ -2207,6 +2427,11 @@
   });
 
   document.addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && (e.key === "q" || e.key === "Q")) {
+      e.preventDefault();
+      quitApp();
+      return;
+    }
     if (e.key === "Escape") {
       var m = document.getElementById("settingsMask");
       if (m && !m.hidden) { closeSheet(); return; }
@@ -2338,6 +2563,7 @@
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function (st) { applySettings(st); })
       .catch(function () { applySettings({ ok: false }); });
+    updLoadStatus();
   }
 
   function act(name) {
@@ -2346,6 +2572,67 @@
       .then(applySettings)
       .catch(function () { loadSettings(); });
   }
+
+  /* ------------------------- 软件内更新 ------------------------- */
+  var updCurrent = $("updCurrent"), updLatestRow = $("updLatestRow"),
+      updLatest = $("updLatest"), updStatus = $("updStatus"),
+      updDetail = $("updDetail"), updBtn = $("updBtn");
+  var updState = "idle";   // idle / has-update
+
+  function updFetch(action) {
+    return fetch("/api/update?action=" + action, { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+  }
+
+  function updLoadStatus() {
+    updFetch("status").then(function (st) {
+      if (updCurrent && st.current) updCurrent.textContent = "v" + st.current;
+    }).catch(function () {});
+  }
+
+  function updFail() {
+    updState = "idle";
+    updBtn.disabled = false;
+    updBtn.textContent = t("upd.check");
+    updStatus.textContent = t("upd.failed");
+  }
+
+  function updCheck() {
+    updState = "idle";
+    updBtn.disabled = true;
+    updBtn.textContent = t("upd.checking");
+    updFetch("check").then(function (st) {
+      updBtn.disabled = false;
+      if (!st.ok) { updFail(); return; }
+      if (st.has_update) {
+        updState = "has-update";
+        updLatestRow.hidden = false;
+        updLatest.textContent = "v" + st.latest;
+        updStatus.textContent = t("upd.found", { ver: st.latest });
+        updBtn.textContent = t("upd.booth");
+        if (st.body) { updDetail.hidden = false; updDetail.textContent = st.body.slice(0, 160); }
+      } else {
+        updState = "idle";
+        updStatus.textContent = t("upd.none");
+        updBtn.textContent = t("upd.check");
+      }
+    }).catch(updFail);
+  }
+
+  function updOpen() {
+    updBtn.disabled = true;
+    updFetch("open").then(function (st) {
+      updBtn.disabled = false;
+      if (!st.ok) { updFail(); return; }
+      updStatus.textContent = t("upd.opened");
+      updBtn.textContent = t("upd.booth");
+    }).catch(updFail);
+  }
+
+  if (updBtn) updBtn.addEventListener("click", function () {
+    if (updState === "has-update") updOpen();
+    else updCheck();
+  });
 
   headToggle.addEventListener("change", function () {
     var want = headToggle.checked;
@@ -2465,6 +2752,8 @@
   var settingsBtn = $("settingsBtn");
   settingsBtn.addEventListener("click", openSheet);
   $("sheetClose").addEventListener("click", closeSheet);
+  var quitBtn = $("quitBtn");
+  if (quitBtn) quitBtn.addEventListener("click", quitApp);
   mask.addEventListener("click", function (e) { if (e.target === mask) closeSheet(); });
   addEventListener("resize", function () {
     if (!mask.hidden) placeSheet();
